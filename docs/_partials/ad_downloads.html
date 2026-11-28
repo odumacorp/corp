@@ -9,7 +9,11 @@
 </div>
 {% if s.chart %}
 <h4 class="stx-sec" id="dl-h-{{ pks }}">Downloads per day, last {{ range }} days</h4>
+{% if s.chart.counted %}
 {% include '_partials/ad_bars.html' with chart=s.chart hid='dl-h-'|add:pks unit='download' unit_pl='downloads' %}
+{% else %}
+<div class="stx-wait" role="status"><b>Daily numbers start tomorrow.</b> GitHub only reports an all-time total ({% if s.total is not None %}{{ s.total }}{% else %}{{ s.total_saved }}{% endif %} so far), so the first bar appears once there are two days to compare.</div>
+{% endif %}
 <p class="stx-note">GitHub keeps only all-time totals, so the total is saved once a day (from homepage visits or this page). A bar after missed days holds every download since the last count. Counting since {{ s.tracking_since|date:"j M Y" }}.</p>
 {% endif %}
 {% if s.releases %}

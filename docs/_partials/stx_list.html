@@ -1,0 +1,70 @@
+{# Loaded into the Users and USSD tabs by app_list(). Numbers arrive masked; "Open" goes to the solution's staff admin. #}
+{% if error %}
+<p class="stx-warn" role="status">{{ error }}</p>
+{% elif not rows %}
+<p class="stx-note">{% if q %}Nothing matches “{{ q }}”.{% else %}Nothing recorded yet.{% endif %}</p>
+{% else %}
+<p class="stx-list-count"><b>{{ total }}</b> {% if kind == 'users' %}registered user{{ total|pluralize }}{% elif kind == 'sessions' %}session{{ total|pluralize }}{% elif kind == 'logins' %}login{{ total|pluralize }}{% else %}failure{{ total|pluralize }}{% endif %}{% if q %} matching “{{ q }}”{% endif %}</p>
+<div class="stx-scroll">
+  <table class="stx-table stx-list-table">
+    {% if kind == 'users' %}
+    <thead><tr><th scope="col">Name</th><th scope="col">Phone</th><th scope="col">Signed up</th><th scope="col">On</th><th scope="col">Uses</th><th scope="col">Last active</th><th scope="col" class="n">USSD sessions</th><th scope="col"><span class="sr-only" style="position:absolute;left:-9999px">Open</span></th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><b style="color:var(--ink)">{{ r.name|default:"(no name)" }}</b>{% if r.in_organisation %} <span class="stx-tag">In an organisation</span>{% endif %}{% if r.disabled %} <span class="stx-off">Turned off</span>{% endif %}</td>
+        <td class="mono">{{ r.phone }}</td>
+        <td>{{ r.created_at|date:"j M Y"|default:"–" }}</td>
+        <td>{{ r.signup_label }}</td>
+        <td>{{ r.channel_labels|join:", "|default:"–" }}</td>
+        <td>{% if r.last_active %}{{ r.last_active|timesince }} ago{% else %}Never{% endif %}</td>
+        <td class="n">{{ r.ussd_sessions }}</td>
+        <td>{% if staff_base %}<a href="{{ staff_base }}{{ r.ref }}" target="_blank" rel="noopener">Open<span class="sr-only" style="position:absolute;left:-9999px"> {{ r.name|default:"this person" }} in the staff admin</span></a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% elif kind == 'sessions' %}
+    <thead><tr><th scope="col">Started</th><th scope="col">Account</th><th scope="col">Network</th><th scope="col" class="n">Length</th><th scope="col">Outcome</th><th scope="col"><span class="sr-only" style="position:absolute;left:-9999px">Open</span></th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.started_at|date:"j M Y, H:i" }}</td>
+        <td class="mono">{{ r.phone }}{% if r.other_phone %} <span class="stx-tag">Other phone</span>{% endif %}</td>
+        <td>{{ r.network|default:"–" }}</td>
+        <td class="n">{{ r.length }}</td>
+        <td>{% if r.reached_contact %}<span class="stx-ok">Reached a contact</span>{% else %}<span class="stx-bad">Dropped off</span>{% endif %}{% if r.end_reason and r.end_reason != 'end' %} <span style="color:var(--muted)">· {{ r.end_reason }}</span>{% endif %}</td>
+        <td>{% if staff_base %}<a href="{{ staff_base }}{{ r.ref }}" target="_blank" rel="noopener">Open</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% elif kind == 'logins' %}
+    <thead><tr><th scope="col">When</th><th scope="col">Account</th><th scope="col">Network</th><th scope="col">Result</th><th scope="col"><span class="sr-only" style="position:absolute;left:-9999px">Open</span></th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.created_at|date:"j M Y, H:i" }}</td>
+        <td class="mono">{{ r.phone }}{% if r.other_phone %} <span class="stx-tag">Other phone</span>{% endif %}</td>
+        <td>{{ r.network|default:"–" }}</td>
+        <td>{% if r.success %}<span class="stx-ok">{{ r.reason_label }}</span>{% else %}<span class="stx-bad">{{ r.reason_label }}</span>{% endif %}</td>
+        <td>{% if staff_base %}<a href="{{ staff_base }}{{ r.ref }}" target="_blank" rel="noopener">Open</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% else %}
+    <thead><tr><th scope="col">When</th><th scope="col">Phone</th><th scope="col">What went wrong</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr><td>{{ r.created_at|date:"j M Y, H:i" }}</td><td class="mono">{{ r.phone|default:"–" }}</td><td><span class="stx-bad">{{ r.kind_label }}</span></td></tr>
+      {% endfor %}
+    </tbody>
+    {% endif %}
+  </table>
+</div>
+{% if pages > 1 %}
+<nav class="stx-pager" aria-label="Pages">
+  {% if page > 1 %}<button type="button" data-page="{{ page|add:'-1' }}">← Newer</button>{% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<button type="button" data-page="{{ page|add:'1' }}">Older →</button>{% endif %}
+</nav>
+{% endif %}
+{% endif %}

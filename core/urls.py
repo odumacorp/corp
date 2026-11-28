@@ -502,6 +502,7 @@ urlpatterns = _html_redirects + [
     path('admin-panel/apps/', views.app_downloads, name='app_downloads'),
     path('admin-panel/apps/add/', views.app_add, name='app_add'),
     path('admin-panel/apps/<int:pk>/export.csv', views.app_downloads_export, name='app_downloads_export'),
+    path('admin-panel/apps/<int:pk>/list/', views.app_list, name='app_list'),
     path('admin-panel/apps/<int:pk>/edit/', views.app_update, name='app_update'),
     path('admin-panel/apps/<int:pk>/delete/', views.app_delete, name='app_delete'),
     path('partners/manage/', views.partners_manage, name='partners_manage'),

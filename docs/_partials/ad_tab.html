@@ -49,6 +49,8 @@
 </div>
 {% endif %}
 
+
+{% if t.charts %}
 <div class="stx-block">
   <h3 class="stx-h3">Day by day, last {{ range }} days</h3>
   <div class="stx-trio stx-small">
@@ -62,6 +64,8 @@
     {% endfor %}
   </div>
 </div>
+
+{% endif %}
 
 {% if t.hours %}
 <div class="stx-block">
@@ -84,6 +88,7 @@
 </div>
 {% endif %}
 
+{% if t.tables %}
 <div class="stx-block stx-tables">
   {% for tb in t.tables %}
   <div>
@@ -99,6 +104,9 @@
   {% endfor %}
 </div>
 
+{% endif %}
+
+{% if t.retention %}
 <div class="stx-block">
   <h3 class="stx-h3">Retention</h3>
   <div class="stx-tiles three" style="margin-bottom:6px">
@@ -110,3 +118,23 @@
   </div>
   <p class="stx-note">{{ t.retention_note }}</p>
 </div>
+{% endif %}
+
+{% if t.lists %}
+<div class="stx-block">
+  <div class="stx-list-head">
+    <h3 class="stx-h3">{{ t.list_title }}</h3>
+    {% if t.lists|length > 1 %}
+    <div class="stx-seg" role="group" aria-label="{{ t.list_title }}: show">
+      {% for k, label in t.lists %}<button type="button" data-kind="{{ k }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ label }}</button>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <form class="stx-list-search" role="search" onsubmit="return false">
+    <label class="sr-only" style="position:absolute;left:-9999px" for="q-{{ t.key }}-{{ pks }}">Search {{ t.list_title|lower }}</label>
+    <input type="search" id="q-{{ t.key }}-{{ pks }}" placeholder="{% if t.key == 'users' %}Search by name or phone number{% else %}Search by phone number{% endif %}" autocomplete="off">
+  </form>
+  <div class="stx-feed" data-src="{% url 'app_list' s.app.pk %}" data-kind="{{ t.lists.0.0 }}" aria-live="polite"><p class="stx-note">Loading…</p></div>
+  <p class="stx-note">{{ t.list_note }}</p>
+</div>
+{% endif %}

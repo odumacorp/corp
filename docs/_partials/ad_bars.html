@@ -1,6 +1,6 @@
 {# One bar per day. chart: {'points': [{'day','n' (None = not counted),'pct','note'}], 'top', 'n'}; hid: unique id; unit/unit_pl #}
 <div class="stx-chart" style="--bars:{{ chart.n }}">
-  <div class="stx-y" aria-hidden="true"><span>{{ chart.top|default:"0" }}</span><span>0</span></div>
+  <div class="stx-y" aria-hidden="true"><span>{% if chart.top %}{{ chart.top }}{% endif %}</span><span>0</span></div>
   <div class="stx-plot">
     <ol class="stx-bars{% if chart.n > 45 %} dense{% endif %}" aria-labelledby="{{ hid }}">
       {% for d in chart.points %}

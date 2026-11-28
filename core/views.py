@@ -9707,7 +9707,10 @@ def _github_releases(repo):
     except Exception as e:
         code = getattr(e, 'code', None)
         msg = {404: 'GitHub could not find this repository (is it private?).',
-               403: 'GitHub is limiting requests right now. Try again in a few minutes.'}.get(code, 'Could not reach GitHub.')
+               403: ('GitHub is limiting requests from this server, which shares its address with other apps. '
+                     'Add a GITHUB_TOKEN setting on Render (a GitHub token with no permissions is enough) to fix this '
+                     'for good.' if not token else 'GitHub is limiting requests right now. Try again in a few minutes.'),
+               401: 'GitHub refused the GITHUB_TOKEN setting: it may have expired.'}.get(code, 'Could not reach GitHub.')
         result = (None, msg)
         cache.set(key, result, 2 * 60)
     return result
@@ -9791,7 +9794,7 @@ def _bars(points, tip_unit):
     for p in points:
         p['pct'] = round(100 * p['n'] / top, 1) if top and p['n'] else 0
         p.setdefault('unit', tip_unit)
-    return {'points': points, 'top': top, 'n': len(points)}
+    return {'points': points, 'top': top, 'n': len(points), 'counted': any(p['n'] is not None for p in points)}
 
 
 def _change(now_v, before):
@@ -10103,7 +10106,18 @@ def _usage_summary(data, rng, dl):
         'retention': retention(w.get('retention')),
         'retention_note': 'People whose first use of the web app was in the last 90 days: the share who used it again on or after that day.',
     }
-    return {'generated_at': data.get('generated_at'), 'tabs': [overview, ussd, mobile, website]}
+    ussd['lists'] = [('sessions', 'Sessions'), ('logins', 'Logins'), ('failures', 'Failures')]
+    ussd['list_title'] = 'USSD activity'
+    ussd['list_note'] = 'Newest first. “Other phone” means the person dialled from someone else’s phone.'
+    users = {
+        'key': 'users', 'label': 'Users',
+        'tiles': [tile('Registered users', totals.get('users', 0), 'All time, test accounts left out', hero=True),
+                  tile(f'New accounts, last {rng} days', signups, change=signups_chg), active_tile(act)],
+        'lists': [('users', 'Registered users')], 'list_title': 'Registered users',
+        'list_note': 'Newest first. Numbers are shortened here; open a person to see their full record in the '
+                     'Remote Phonebook staff admin (staff sign-in needed).',
+    }
+    return {'generated_at': data.get('generated_at'), 'tabs': [overview, users, ussd, mobile, website]}
 
 
 @login_required
@@ -10138,6 +10152,72 @@ def app_downloads(request):
         'platforms': LinkedApp.PLATFORMS, 'range': rng, 'ranges': APP_RANGES,
         'next_position': (max((a.position for a in apps), default=0) + 1),
     })
+
+
+@login_required
+def app_list(request, pk):
+    """The Users tab's and USSD tab's lists, loaded into the page when opened: registered users, USSD sessions, logins
+    and failures from the solution's feed (/api/stats/app/list). Numbers arrive masked; each row links to the person's
+    page in the solution's own staff admin through an opaque reference."""
+    import json as _json
+    import urllib.parse as _up
+    import urllib.request as _ur
+    from decouple import config as _config
+    from django.core.cache import cache
+    from .models import LinkedApp
+    if not _is_admin(request.user):
+        return HttpResponseForbidden('Only admins can see this.')
+    app = get_object_or_404(LinkedApp, pk=pk)
+    kind = request.GET.get('kind') if request.GET.get('kind') in ('users', 'sessions', 'logins', 'failures') else 'users'
+    page = request.GET.get('page', '1')
+    page = int(page) if page.isdigit() else 1
+    q = ' '.join((request.GET.get('q') or '').split())[:40]
+    token = _config(app.stats_token_env, default='') if app.stats_token_env else ''
+    data, error = None, ''
+    if not (app.stats_url and token):
+        error = 'This list needs the usage feed: set the feed token on both servers.'
+    else:
+        key = 'app-list:' + str(pk) + ':' + kind + ':' + str(page) + ':' + q
+        data = cache.get(key)
+        if data is None:
+            url = app.stats_url.rstrip('/') + '/list?' + _up.urlencode({'kind': kind, 'page': page, 'q': q})
+            try:
+                req = _ur.Request(url, headers={'Authorization': 'Bearer ' + token, 'User-Agent': 'odumacorp-admin'})
+                with _ur.urlopen(req, timeout=25) as r:
+                    data = _json.loads(r.read().decode())
+                cache.set(key, data, 60)
+            except Exception as e:
+                error = {401: "The app's server refused the token.", 404: "The app's server has no list yet (redeploy it)."}.get(
+                    getattr(e, 'code', None), "Couldn't reach the app's server (it may be waking up). Try again in a minute.")
+    origin = _up.urlsplit(app.stats_url)
+    staff_base = f'{origin.scheme}://{origin.netloc}/platform/people/ref/' if app.stats_url else ''
+    rows = (data or {}).get('rows', [])
+    for r in rows:
+        for k in ('created_at', 'started_at', 'last_active'):
+            if r.get(k):
+                r[k] = _dt_from_ts(r[k])
+        if 'seconds' in r:
+            r['length'] = f"{r['seconds'] // 60}m {r['seconds'] % 60:02d}s"
+        if r.get('signup_channel') or kind == 'users':
+            r['signup_label'] = CHANNEL_NAMES.get(r.get('signup_channel') or 'unknown', r.get('signup_channel'))
+        if 'channels' in r:
+            r['channel_labels'] = [{'ussd': 'USSD', 'android': 'Android', 'ios': 'iPhone', 'web': 'Web'}.get(c, c) for c in r['channels']]
+        if 'reason' in r:
+            r['reason_label'] = USSD_LOGIN_NAMES.get(r['reason'], r['reason'])
+        if kind == 'failures':
+            r['kind_label'] = USSD_FAILURE_NAMES.get(r.get('kind'), r.get('kind'))
+    total = (data or {}).get('total', 0)
+    per = (data or {}).get('per_page', 25) or 25
+    return render(request, '_partials/stx_list.html', {
+        'kind': kind, 'rows': rows, 'total': total, 'page': page, 'pages': max(1, -(-total // per)), 'q': q,
+        'error': error, 'staff_base': staff_base, 'app': app,
+    })
+
+
+def _dt_from_ts(ts):
+    import datetime as _dt
+    from django.utils import timezone as _tz
+    return _tz.localtime(_dt.datetime.fromtimestamp(int(ts), tz=_dt.timezone.utc))
 
 
 @login_required
