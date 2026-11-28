@@ -701,6 +701,10 @@ html:not(.js) .car-ctrl{display:none}
 .sim-lang-btn:hover{background:#FFF7EC;border-color:#B45309}
 .sim-lang-btn:focus-visible{outline:3px solid #8FB8FF;outline-offset:2px}
 html:not(.js) .sim-lang-btn{display:none}
+@media (min-width:861px){
+  .hero-prod:has(.hero-sim) .wrap{align-items:start}
+  .hero-prod:has(.hero-sim) .wrap>div:first-child{position:sticky;top:calc(var(--hdr) + 32px);padding-top:56px}
+}
 
 </style>
 </head>
