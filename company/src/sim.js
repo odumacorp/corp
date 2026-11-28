@@ -96,3 +96,12 @@
     });
   }
 
+
+  /* Simulator instructions: English / Kiswahili switch. */
+  var langBtn = $('#sim-lang-btn');
+  if (langBtn) langBtn.addEventListener('click', function () {
+    var sw = langBtn.getAttribute('aria-pressed') !== 'true';
+    langBtn.setAttribute('aria-pressed', String(sw));
+    document.querySelectorAll('.sim-lang').forEach(function (d) { d.hidden = (d.getAttribute('lang') === 'sw') !== sw; });
+    langBtn.innerHTML = sw ? '<span lang="en">Read in English</span>' : '<span lang="sw">Soma kwa Kiswahili</span>';
+  });
