@@ -304,7 +304,7 @@
           </button>
 
           <button class="oc-btn oc-btn--ghost"
-                  onclick="ocSaveOffline('{{ project.get_absolute_url }}')">
+                  onclick="ocSaveOffline('{{ project.get_absolute_url }}', this)">
             ⬇ Save Offline
           </button>
         {% endif %}
@@ -542,22 +542,60 @@
       <div class="pd-card pd-ratings">
         <h3 class="pd-section-title">Rate this Project</h3>
         {% if request.user.is_authenticated and request.user != project.owner %}
-        <form method="post" action="{% url 'rate_project' project.pk %}">
+        <form method="post" action="{% url 'rate_project' project.pk %}" id="pd-rate-form">
           {% csrf_token %}
-          <div class="pd-stars">
+          <fieldset class="pd-stars">
+            <legend>Your rating</legend>
             {% for i in "12345" %}
             <label>
-              <input type="radio" name="score" value="{{ i }}" {% if user_rating == i|add:0 %}checked{% endif %} />
-              <span class="pd-star">★</span>
+              <input type="radio" name="score" value="{{ i }}" aria-label="{{ i }} star{{ i|pluralize }}" {% if forloop.first %}required{% endif %} {% if user_rating == i|add:0 %}checked{% endif %} />
+              <span class="pd-star" aria-hidden="true">★</span>
             </label>
             {% endfor %}
-          </div>
-          <button type="submit" class="oc-btn oc-btn--primary pd-rate-btn">Submit Rating</button>
+            <span class="pd-star-text" aria-live="polite">{% if user_rating %}Your rating: {{ user_rating }} of 5{% endif %}</span>
+          </fieldset>
+          <button type="submit" class="oc-btn oc-btn--primary pd-rate-btn">{% if user_rating %}Update rating{% else %}Submit rating{% endif %}</button>
+          <p class="pd-rate-msg" role="alert" hidden></p>
         </form>
+        <script>
+        /* Saves without reloading the page: the stars, "Your rating", the button and the average update in place. */
+        (function () {
+          var form = document.getElementById('pd-rate-form');
+          if (!form || !window.fetch) return;
+          var text = form.querySelector('.pd-star-text'), btn = form.querySelector('.pd-rate-btn'), msg = form.querySelector('.pd-rate-msg');
+          form.addEventListener('change', function (e) { if (e.target.name === 'score') text.textContent = 'Your rating: ' + e.target.value + ' of 5'; });
+          form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var picked = form.querySelector('input[name=score]:checked');
+            msg.hidden = true;
+            if (!picked) { msg.textContent = 'Choose 1 to 5 stars.'; msg.hidden = false; return; }
+            btn.disabled = true;
+            fetch(form.action, {
+              method: 'POST', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json',
+                         'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value },
+              body: JSON.stringify({ rating: +picked.value })
+            }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok && d.success, d: d }; }); })
+              .then(function (res) {
+                btn.disabled = false;
+                if (!res.ok) { msg.textContent = (res.d && res.d.error) || 'Couldn’t save your rating. Try again.'; msg.hidden = false; return; }
+                btn.textContent = 'Update rating';
+                text.textContent = 'Your rating: ' + res.d.rating + ' of 5';
+                var avg = document.getElementById('pd-avg-value'), count = document.getElementById('pd-avg-count');
+                if (avg) avg.textContent = (Math.round(res.d.average * 10) / 10).toFixed(1) + '/5';
+                if (count) count.textContent = res.d.count + ' review' + (res.d.count === 1 ? '' : 's');
+                var sr = document.getElementById('pd-stat-rating'), sv = document.getElementById('pd-stat-reviews');
+                if (sr) sr.textContent = (Math.round(res.d.average * 10) / 10).toFixed(1);
+                if (sv) sv.textContent = res.d.count;
+              })
+              .catch(function () { btn.disabled = false; msg.textContent = 'Couldn’t save your rating. Check your connection and try again.'; msg.hidden = false; });
+          });
+        })();
+        </script>
         {% endif %}
         <p class="pd-avg-rating">
-          Average: <strong>{{ avg_rating|floatformat:1 }}/5</strong>
-          ({{ rating_count }} review{{ rating_count|pluralize }})
+          Average: <strong id="pd-avg-value">{{ avg_rating|floatformat:1 }}/5</strong>
+          (<span id="pd-avg-count">{{ rating_count }} review{{ rating_count|pluralize }}</span>)
         </p>
       </div>
 
@@ -670,33 +708,34 @@
       <!-- Stats -->
       <div class="pd-card pd-stats">
         <h4 class="pd-stats-title">Stats</h4>
-        <div class="pd-stat-row"><span>★ Rating</span><strong>{{ avg_rating|floatformat:1 }}</strong></div>
-        <div class="pd-stat-row"><span>Likes</span><strong>{{ project.liked_by.count }}</strong></div>
+        <div class="pd-stat-row"><span>★ Rating</span><strong id="pd-stat-rating">{{ avg_rating|floatformat:1 }}</strong></div>
+        <div class="pd-stat-row"><span>Likes</span><strong id="pd-stat-likes">{{ project.liked_by.count }}</strong></div>
         <div class="pd-stat-row"><span>Files</span><strong>{{ attachments|length }}</strong></div>
-        <div class="pd-stat-row"><span>Reviews</span><strong>{{ rating_count }}</strong></div>
+        <div class="pd-stat-row"><span>Reviews</span><strong id="pd-stat-reviews">{{ rating_count }}</strong></div>
 
         <!-- Like button -->
         {% if request.user.is_authenticated %}
         <button type="button"
                 class="oc-btn {% if user_liked %}oc-btn--primary{% else %}oc-btn--ghost{% endif %} pd-like-btn"
-                id="pd-like-btn"
+                id="pd-like-btn" aria-pressed="{% if user_liked %}true{% else %}false{% endif %}"
                 onclick="pdToggleLike(this)">
           {% if user_liked %}Liked{% else %}Like{% endif %}
         </button>
         <script>
         function pdToggleLike(btn) {
+          btn.disabled = true;
           fetch('{% url "like_project" project.pk %}', {
-            method: 'POST',
-            headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json' }
-          }).then(r => r.json()).then(d => {
-            if (d.liked) {
-              btn.className = btn.className.replace('oc-btn--ghost','oc-btn--primary');
-              btn.textContent = 'Liked';
-            } else {
-              btn.className = btn.className.replace('oc-btn--primary','oc-btn--ghost');
-              btn.textContent = 'Like';
-            }
-          });
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'X-CSRFToken': '{{ csrf_token }}', 'X-Requested-With': 'XMLHttpRequest' }
+          }).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (d) {
+            btn.classList.toggle('oc-btn--primary', d.liked);
+            btn.classList.toggle('oc-btn--ghost', !d.liked);
+            btn.textContent = d.liked ? 'Liked' : 'Like';
+            btn.setAttribute('aria-pressed', d.liked ? 'true' : 'false');
+            var n = document.getElementById('pd-stat-likes');
+            if (n && typeof d.count === 'number') n.textContent = d.count;
+          }).catch(function () { window.ocToast && ocToast('Couldn’t update your like. Try again.'); })
+            .then(function () { btn.disabled = false; });
         }
         </script>
         {% endif %}
@@ -852,12 +891,26 @@
 .pd-form-row { margin-bottom: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
 .pd-form-row > * { flex: 1; min-width: 140px; }
 
-.pd-stars { display: flex; gap: 4px; margin-bottom: 10px; }
-.pd-stars input[type=radio] { display: none; }
-.pd-star { font-size: 2.2rem; color: #d1d5db; cursor: pointer; }
-.pd-stars input:checked ~ label .pd-star,
-.pd-stars label:hover .pd-star,
-.pd-stars label:hover ~ label .pd-star { color: #f59e0b; }
+/* Rating: star N lights stars 1..N (hover previews, the chosen score stays lit). Radios stay focusable for keyboards. */
+.pd-stars { display: flex; align-items: center; gap: 4px; margin: 0 0 10px; padding: 0; border: 0; min-width: 0; }
+.pd-stars legend { position: absolute; left: -9999px; }
+.pd-stars label { position: relative; display: inline-flex; border-radius: 8px; }
+.pd-stars input[type=radio] { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.pd-star { font-size: 2.2rem; line-height: 1; color: #d1d5db; cursor: pointer; transition: color .12s, transform .12s; }
+.pd-stars label:has(input:focus-visible) { outline: 3px solid #8FB8FF; outline-offset: 2px; }
+.pd-stars:not(:hover):has(label:nth-child(2) input:checked) label:nth-child(-n+2) .pd-star,
+.pd-stars:not(:hover):has(label:nth-child(3) input:checked) label:nth-child(-n+3) .pd-star,
+.pd-stars:not(:hover):has(label:nth-child(4) input:checked) label:nth-child(-n+4) .pd-star,
+.pd-stars:not(:hover):has(label:nth-child(5) input:checked) label:nth-child(-n+5) .pd-star,
+.pd-stars:not(:hover):has(label:nth-child(6) input:checked) label:nth-child(-n+6) .pd-star,
+.pd-stars:has(label:nth-child(2):hover) label:nth-child(-n+2) .pd-star,
+.pd-stars:has(label:nth-child(3):hover) label:nth-child(-n+3) .pd-star,
+.pd-stars:has(label:nth-child(4):hover) label:nth-child(-n+4) .pd-star,
+.pd-stars:has(label:nth-child(5):hover) label:nth-child(-n+5) .pd-star,
+.pd-stars:has(label:nth-child(6):hover) label:nth-child(-n+6) .pd-star { color: #f59e0b; }
+.pd-stars label:hover .pd-star { transform: scale(1.12); }
+.pd-star-text { margin-left: 10px; font-size: 1rem; font-weight: 600; color: #6b7280; }
+.pd-rate-msg { margin: 6px 0 0; font-size: .95rem; color: #b42318; }
 .pd-avg-rating { margin: 12px 0 0; font-size: 1.2rem; color: #6b7280; }
 .pd-rate-btn { margin-top: 8px; }
 
@@ -1031,7 +1084,8 @@
 <script>
 function pdToggleInterest(pk, btn) {
   var csrf = document.querySelector('[name=csrfmiddlewaretoken]');
-  if (!csrf) return;
+  if (!csrf || btn.disabled) return;
+  btn.disabled = true;
   fetch('/projects/' + pk + '/interest/', {
     method: 'POST',
     headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrf.value },
@@ -1051,7 +1105,10 @@ function pdToggleInterest(pk, btn) {
       label.textContent = 'Show Interest';
     }
     if (count) count.textContent = d.count;
-  });
+    btn.setAttribute('aria-pressed', d.interested ? 'true' : 'false');
+  })
+  .catch(function() { window.ocToast && ocToast('Couldn’t update. Try again.'); })
+  .then(function() { btn.disabled = false; });
 }
 </script>
 {% endblock %}

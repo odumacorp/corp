@@ -449,8 +449,13 @@
   .oc-fb-dd-ic { color: #5B6475; }
   .oc-fb-dd-chev { right: 14px; width: 16px; height: 16px; color: #8A94A6; }
   .oc-fb-dd-trigger.open .oc-fb-dd-chev { color: #004AAD; }
-  .oc-fb-dd-list { top: calc(100% + 6px); border: 1px solid #E2E6EE; border-radius: 14px; padding: 6px; box-shadow: 0 18px 40px -12px rgba(15,27,51,.3); }
-  .oc-fb-dd-opt { min-height: 42px; padding: 0 12px; border-radius: 10px; font: 500 15px 'DM Sans', system-ui, sans-serif; color: #3D475A; }
+  /* The menu sizes to its longest option (never narrower than its button), and shows every option without a scrollbar */
+  .oc-fb-dd-list { top: calc(100% + 6px); right: auto; width: max-content; min-width: max(100%, 200px); max-width: min(320px, 92vw);
+                   max-height: min(360px, 60vh); overflow-x: hidden; border: 1px solid #E2E6EE; border-radius: 14px; padding: 6px;
+                   background: #fff; box-shadow: 0 18px 40px -12px rgba(15,27,51,.3); }
+  .oc-fb-dd-opt { min-height: 42px; padding: 0 12px; gap: 16px; border-radius: 10px; font: 500 15px 'DM Sans', system-ui, sans-serif; color: #3D475A; white-space: nowrap; }
+  .oc-fb-dd-opt + .oc-fb-dd-opt { margin-top: 2px; }
+  .oc-fb-dd-opt .oc-fb-chk { width: 15px; height: 15px; color: #004AAD; }
   .oc-fb-dd-opt:hover { background: #F1F4F9; color: #0F1B33; }
   .oc-fb-dd-opt.sel { background: #E1EAF7; color: #003A8C; font-weight: 600; }
   .oc-fb-actions { gap: 10px; margin-top: 20px; }
@@ -943,26 +948,61 @@
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
       .catch(function(e) { console.warn('SW registration failed:', e); });
+    /* Logging out removes pages saved for offline reading (shared computers) */
+    document.addEventListener('click', function (e) {
+      var out = e.target.closest('a[href*="logout"], form[action*="logout"] [type=submit]');
+      var sw = navigator.serviceWorker.controller;
+      if (out) { try { localStorage.removeItem('oc-offline-pages'); } catch (err) {} }
+      if (out && sw) sw.postMessage({ type: 'CLEAR_ALL' });
+    }, true);
   }
 
   /* Save for offline — callable from any page */
   window.ocSaveOffline = function(url, btn) {
-    if (!('serviceWorker' in navigator)) {
-      window.ocToast && ocToast('Offline saving not supported in this browser.');
+    function say(msg) { window.ocToast ? ocToast(msg) : null; }
+    if (!('serviceWorker' in navigator) || !window.caches) {
+      say('This browser can’t save pages for offline reading.');
       return;
     }
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+    var done = false;
+    function finish(ok) {
+      if (done) return; done = true;
+      if (btn) {
+        btn.removeAttribute('aria-busy');
+        btn.disabled = ok;
+        if (ok) btn.textContent = '✓ Saved offline';
+      }
+      say(ok ? 'Saved. You can read this page without a connection.' : 'Couldn’t save this page for offline reading. Try again.');
+    }
+    setTimeout(function () { finish(false); }, 8000);  // no worker answer (e.g. it failed to start)
     navigator.serviceWorker.ready.then(function(reg) {
+      var worker = reg.active || navigator.serviceWorker.controller;
+      if (!worker) return finish(false);
       var ch = new MessageChannel();
       ch.port1.onmessage = function(e) {
-        if (e.data.ok) {
-          if (btn) { btn.textContent = '✓ Saved offline'; btn.disabled = true; }
-          window.ocToast && ocToast('Page saved for offline reading.');
-        } else {
-          window.ocToast && ocToast('Could not save page offline.');
-        }
+        var ok = !!(e.data && e.data.ok);
+        if (ok) rememberOffline(url || location.pathname);
+        finish(ok);
       };
-      reg.active.postMessage({ type: 'CACHE_URL', url: url }, [ch.port2]);
+      worker.postMessage({ type: 'CACHE_URL', url: url || location.pathname }, [ch.port2]);
     });
+  };
+
+  /* The list behind "Saved offline" (Projects page): kept on this device only, with each page's title */
+  var OFFLINE_KEY = 'oc-offline-pages';
+  function readOffline() { try { return JSON.parse(localStorage.getItem(OFFLINE_KEY)) || []; } catch (e) { return []; } }
+  function writeOffline(list) { try { localStorage.setItem(OFFLINE_KEY, JSON.stringify(list)); } catch (e) {} }
+  function rememberOffline(url) {
+    var title = (document.title || '').replace(/\s*[|—–-]\s*Oduma Corp\s*$/, '').trim();
+    writeOffline([{ url: url, title: title, at: Date.now() }].concat(readOffline().filter(function (p) { return p.url !== url; })));
+  }
+  window.ocOfflinePages = readOffline;
+  window.ocRemoveOffline = function (url) {
+    writeOffline(readOffline().filter(function (p) { return p.url !== url; }));
+    var sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (sw) sw.postMessage({ type: 'REMOVE_URL', url: url });
+    return Promise.resolve();
   };
   </script>
 

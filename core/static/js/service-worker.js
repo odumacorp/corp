@@ -1,33 +1,24 @@
 /**
  * Oduma Corp Service Worker
- * Caches the app shell + user-bookmarked pages for offline reading.
+ * Keeps the offline page, plus pages people choose to save ("Save Offline"), readable without a connection.
+ * Only pages saved on purpose are kept: ordinary browsing (messages, inbox, dashboards) is never stored, so nothing
+ * private stays behind on a shared computer.
  */
 
-const CACHE_NAME = 'oduma-v1';
+const CACHE_NAME = 'oduma-v2';
 const OFFLINE_URL = '/offline/';
 
-// Static assets to precache (app shell)
-const PRECACHE_URLS = [
-  '/',
-  '/app/',
-  '/offline/',
-  '/static/css/design-system.css',
-  '/static/css/styles.css',
-];
-
-// ── Install: pre-cache app shell ──────────────────────────────────────────────
+// ── Install: keep the offline page ────────────────────────────────────────────
 self.addEventListener('install', function(event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function(cache) {
-      return cache.addAll(PRECACHE_URLS.map(function(url) {
-        return new Request(url, { credentials: 'same-origin' });
-      })).catch(function() { /* ignore individual failures */ });
+      return cache.add(new Request(OFFLINE_URL, { credentials: 'same-origin' })).catch(function() {});
     })
   );
   self.skipWaiting();
 });
 
-// ── Activate: clean old caches ────────────────────────────────────────────────
+// ── Activate: remove older caches (v1 stored every page visited) ──────────────
 self.addEventListener('activate', function(event) {
   event.waitUntil(
     caches.keys().then(function(keys) {
@@ -40,56 +31,37 @@ self.addEventListener('activate', function(event) {
   self.clients.claim();
 });
 
-// ── Fetch: network-first with offline fallback ────────────────────────────────
+// ── Fetch: always the network; offline, a saved copy or the offline page ──────
 self.addEventListener('fetch', function(event) {
   var req = event.request;
-
-  // Only handle GET same-origin requests
-  if (req.method !== 'GET') return;
+  if (req.method !== 'GET' || req.mode !== 'navigate') return;
   if (!req.url.startsWith(self.location.origin)) return;
 
-  // Skip Django admin, API, and WebSocket
-  var path = new URL(req.url).pathname;
-  if (path.startsWith('/admin') || path.startsWith('/api/') || path.startsWith('/ws/')) return;
-
   event.respondWith(
-    fetch(req).then(function(response) {
-      // Cache successful HTML responses for offline
-      if (response.ok && response.headers.get('content-type') &&
-          response.headers.get('content-type').includes('text/html')) {
-        var clone = response.clone();
-        caches.open(CACHE_NAME).then(function(cache) {
-          cache.put(req, clone);
-        });
-      }
-      return response;
-    }).catch(function() {
-      // Offline: serve from cache or offline page
-      return caches.match(req).then(function(cached) {
+    fetch(req).catch(function() {
+      return caches.match(req, { ignoreSearch: true }).then(function(cached) {
         return cached || caches.match(OFFLINE_URL);
       });
     })
   );
 });
 
-// ── Message: manually cache a URL (called from "Save for offline" button) ─────
+// ── Message: save or remove a page (the "Save Offline" button) ────────────────
 self.addEventListener('message', function(event) {
-  if (event.data && event.data.type === 'CACHE_URL') {
-    var url = event.data.url;
+  var data = event.data || {}, port = event.ports && event.ports[0];
+  function reply(ok) { if (port) port.postMessage({ ok: ok }); }
+  if (data.type === 'CACHE_URL' && data.url) {
     caches.open(CACHE_NAME).then(function(cache) {
-      return fetch(new Request(url, { credentials: 'same-origin' })).then(function(response) {
-        if (response.ok) {
-          cache.put(url, response);
-          event.ports[0] && event.ports[0].postMessage({ ok: true });
-        }
+      return fetch(new Request(data.url, { credentials: 'same-origin' })).then(function(response) {
+        if (!response.ok) return reply(false);
+        return cache.put(data.url, response).then(function() { reply(true); });
       });
-    }).catch(function() {
-      event.ports[0] && event.ports[0].postMessage({ ok: false });
-    });
+    }).catch(function() { reply(false); });
   }
-  if (event.data && event.data.type === 'REMOVE_URL') {
-    caches.open(CACHE_NAME).then(function(cache) {
-      cache.delete(event.data.url);
-    });
+  if (data.type === 'REMOVE_URL' && data.url) {
+    caches.open(CACHE_NAME).then(function(cache) { return cache.delete(data.url); }).then(function() { reply(true); });
+  }
+  if (data.type === 'CLEAR_ALL') {  // on log out
+    caches.delete(CACHE_NAME).then(function() { reply(true); });
   }
 });

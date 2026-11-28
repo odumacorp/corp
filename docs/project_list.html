@@ -12,6 +12,18 @@
 .pl-dir .oc-fb-dd-list{border-radius:16px;border:1px solid var(--line);box-shadow:0 18px 40px -12px rgba(15,27,51,.3)}
 .pl-dir #plf-sort .oc-fb-dd-list{left:auto!important;right:0!important}
 .pl-dir .dir-card .dir-cover{height:150px}
+.pl-dir .pl-views{margin:22px 0 4px;max-width:100%;overflow-x:auto}
+.pl-dir .pl-views .dir-tab{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
+.pl-dir .pl-views .dir-tab:focus-visible{outline:3px solid #8FB8FF;outline-offset:2px}
+.pl-offline > .dir-count{margin:16px 0 0}
+.pl-off-list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.pl-off-list li{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.pl-off-list .t{flex:1;min-width:0}
+.pl-off-list a{font-weight:700;color:var(--ink);text-decoration:none}
+.pl-off-list a:hover{color:var(--blue);text-decoration:underline}
+.pl-off-list small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.pl-off-list button{min-height:38px;padding:0 14px;border:1.5px solid #F2C4C4;border-radius:999px;background:#fff;color:#A12020;font-family:inherit;font-weight:700;cursor:pointer}
+.pl-off-list button:hover{border-color:#A12020}
 .pl-dir .dir-flag{background:#F29D38;color:#3A2203}
 .pl-dir .dir-tag--muted{background:#EBEFF5;color:#4A5568}
 .pl-pagination{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:28px}
@@ -36,6 +48,7 @@
             <input type="search" name="q" value="{{ current_query }}" placeholder="Search by title or keyword" autocomplete="off">
           </label>
           {% if current_industry %}<input type="hidden" name="industry" value="{{ current_industry }}">{% endif %}
+          {% if view == 'saved' %}<input type="hidden" name="view" value="saved">{% endif %}
           {% if current_status %}<input type="hidden" name="status" value="{{ current_status }}">{% endif %}
           {% if current_stage %}<input type="hidden" name="stage" value="{{ current_stage }}">{% endif %}
           {% if current_sort and current_sort != '-created_at' %}<input type="hidden" name="sort" value="{{ current_sort }}">{% endif %}
@@ -49,9 +62,17 @@
   </section>
 
   <div class="dir-wrap">
+    <nav class="dir-tabs pl-views" aria-label="Which projects">
+      <a class="dir-tab" href="{% url 'project_list' %}" aria-selected="{% if view != 'saved' %}true{% else %}false{% endif %}"{% if view != 'saved' %} aria-current="page"{% endif %}>All projects <small>{{ all_count }}</small></a>
+      <a class="dir-tab" href="?view=saved" aria-selected="{% if view == 'saved' %}true{% else %}false{% endif %}"{% if view == 'saved' %} aria-current="page"{% endif %}>Read later <small>{{ saved_count }}</small></a>
+      <button type="button" class="dir-tab" id="pl-offline-tab" aria-selected="false" aria-controls="pl-offline">Saved offline <small id="pl-offline-count">0</small></button>
+    </nav>
+    <div id="pl-online">
     <div class="dir-bar">
       <p class="dir-count" aria-live="polite">
-        {% if current_query or current_industry or current_status or current_stage %}
+        {% if view == 'saved' %}
+          <b>{{ total_count }}</b> saved project{{ total_count|pluralize }} to read later{% if current_query or current_industry or current_status or current_stage %} · <a href="?view=saved">Clear filters</a>{% endif %}
+        {% elif current_query or current_industry or current_status or current_stage %}
           <b>{{ total_count }}</b> of {{ all_count }} project{{ all_count|pluralize }}{% if selected_label %} in {{ selected_label }}{% endif %}{% if current_query %} matching “{{ current_query }}”{% endif %}
           · <a href="{% url 'project_list' %}">Clear</a>
         {% else %}
@@ -62,6 +83,7 @@
       <form method="get" id="filter-form">
     {% if current_query %}<input type="hidden" name="q" value="{{ current_query }}">{% endif %}
     {% if current_industry %}<input type="hidden" name="industry" value="{{ current_industry }}">{% endif %}
+    {% if view == 'saved' %}<input type="hidden" name="view" value="saved">{% endif %}
     <div class="pl-filter-bar">
 
       <!-- Status -->
@@ -130,9 +152,9 @@
     </div>
     {% if industry_chips %}
     <nav class="dir-chips" aria-label="Filter by industry">
-      <a class="dir-chip" href="?{% if current_query %}q={{ current_query|urlencode }}{% endif %}" aria-current="{% if not current_industry %}true{% else %}false{% endif %}">All <small>{{ all_count }}</small></a>
+      <a class="dir-chip" href="?{% if view == 'saved' %}view=saved&{% endif %}{% if current_query %}q={{ current_query|urlencode }}{% endif %}" aria-current="{% if not current_industry %}true{% else %}false{% endif %}">All <small>{{ all_count }}</small></a>
       {% for c in industry_chips %}
-      <a class="dir-chip" href="?industry={{ c.key }}{% if current_query %}&amp;q={{ current_query|urlencode }}{% endif %}" aria-current="{% if current_industry == c.key %}true{% else %}false{% endif %}">{{ c.label }} <small>{{ c.count }}</small></a>
+      <a class="dir-chip" href="?{% if view == 'saved' %}view=saved&{% endif %}industry={{ c.key }}{% if current_query %}&amp;q={{ current_query|urlencode }}{% endif %}" aria-current="{% if current_industry == c.key %}true{% else %}false{% endif %}">{{ c.label }} <small>{{ c.count }}</small></a>
       {% endfor %}
     </nav>
     {% endif %}
@@ -179,7 +201,7 @@
   {% if is_paginated %}
   <nav class="pl-pagination" aria-label="Pagination">
     {% if page_obj.has_previous %}
-    <a class="pl-page-btn" href="?{% if current_query %}q={{ current_query }}&{% endif %}{% if current_industry %}industry={{ current_industry }}&{% endif %}{% if current_status %}status={{ current_status }}&{% endif %}{% if current_stage %}stage={{ current_stage }}&{% endif %}{% if current_sort %}sort={{ current_sort }}&{% endif %}page={{ page_obj.previous_page_number }}">← Prev</a>
+    <a class="pl-page-btn" href="?{% if view == 'saved' %}view=saved&{% endif %}{% if current_query %}q={{ current_query }}&{% endif %}{% if current_industry %}industry={{ current_industry }}&{% endif %}{% if current_status %}status={{ current_status }}&{% endif %}{% if current_stage %}stage={{ current_stage }}&{% endif %}{% if current_sort %}sort={{ current_sort }}&{% endif %}page={{ page_obj.previous_page_number }}">← Prev</a>
     {% else %}
     <span class="pl-page-btn disabled">← Prev</span>
     {% endif %}
@@ -188,12 +210,12 @@
       {% if page_obj.number == num %}
         <span class="pl-page-btn active">{{ num }}</span>
       {% elif num > page_obj.number|add:"-3" and num < page_obj.number|add:"3" %}
-        <a class="pl-page-btn" href="?{% if current_query %}q={{ current_query }}&{% endif %}{% if current_industry %}industry={{ current_industry }}&{% endif %}{% if current_status %}status={{ current_status }}&{% endif %}{% if current_stage %}stage={{ current_stage }}&{% endif %}{% if current_sort %}sort={{ current_sort }}&{% endif %}page={{ num }}">{{ num }}</a>
+        <a class="pl-page-btn" href="?{% if view == 'saved' %}view=saved&{% endif %}{% if current_query %}q={{ current_query }}&{% endif %}{% if current_industry %}industry={{ current_industry }}&{% endif %}{% if current_status %}status={{ current_status }}&{% endif %}{% if current_stage %}stage={{ current_stage }}&{% endif %}{% if current_sort %}sort={{ current_sort }}&{% endif %}page={{ num }}">{{ num }}</a>
       {% endif %}
     {% endfor %}
 
     {% if page_obj.has_next %}
-    <a class="pl-page-btn" href="?{% if current_query %}q={{ current_query }}&{% endif %}{% if current_industry %}industry={{ current_industry }}&{% endif %}{% if current_status %}status={{ current_status }}&{% endif %}{% if current_stage %}stage={{ current_stage }}&{% endif %}{% if current_sort %}sort={{ current_sort }}&{% endif %}page={{ page_obj.next_page_number }}">Next →</a>
+    <a class="pl-page-btn" href="?{% if view == 'saved' %}view=saved&{% endif %}{% if current_query %}q={{ current_query }}&{% endif %}{% if current_industry %}industry={{ current_industry }}&{% endif %}{% if current_status %}status={{ current_status }}&{% endif %}{% if current_stage %}stage={{ current_stage }}&{% endif %}{% if current_sort %}sort={{ current_sort }}&{% endif %}page={{ page_obj.next_page_number }}">Next →</a>
     {% else %}
     <span class="pl-page-btn disabled">Next →</span>
     {% endif %}
@@ -202,14 +224,63 @@
 
     {% else %}
     <div class="dir-empty" style="margin-top:14px;">
+      {% if view == 'saved' and not current_query and not current_industry and not current_status and not current_stage %}
+      <h2>Nothing saved yet</h2>
+      <p>Open a project and press <b>Read Later</b> to keep it here.</p>
+      <a class="dir-btn dir-btn--solid" href="{% url 'project_list' %}" style="margin-top:6px;">Browse projects</a>
+    </div>
+    {% else %}
       <h2>No projects found</h2>
       <p>{% if current_query %}No results for “{{ current_query }}”. Try different keywords or <a href="{% url 'project_list' %}">see all projects</a>.{% else %}No projects match the selected filters. <a href="{% url 'project_list' %}">Clear filters</a>.{% endif %}</p>
       {% if user.is_authenticated and user.user_type != 'investor' %}<a class="dir-btn dir-btn--solid" href="{% url 'create_project' %}" style="margin-top:6px;">Post a project</a>{% endif %}
     </div>
     {% endif %}
+    {% endif %}
+    </div>
+
+    <section id="pl-offline" class="pl-offline" hidden aria-labelledby="pl-offline-tab">
+      <p class="dir-count"><b id="pl-offline-n">0</b> page<span id="pl-offline-s">s</span> saved on this device. They open even without an internet connection.</p>
+      <ul class="pl-off-list" id="pl-offline-list"></ul>
+      <div class="dir-empty" id="pl-offline-empty" hidden>
+        <h2>No pages saved offline</h2>
+        <p>Open a project and press <b>Save Offline</b> to read it later without a connection. Saved pages stay on this device only.</p>
+      </div>
+    </section>
   </div>
 </div>
 <script>
+/* "Saved offline": pages kept on this device by the Save Offline button (see ocSaveOffline in base.html) */
+(function () {
+  var tab = document.getElementById('pl-offline-tab'), panel = document.getElementById('pl-offline'),
+      online = document.getElementById('pl-online'), list = document.getElementById('pl-offline-list');
+  var others = document.querySelectorAll('.pl-views a.dir-tab');
+  function render() {
+    var items = (window.ocOfflinePages ? ocOfflinePages() : []);
+    document.getElementById('pl-offline-count').textContent = items.length;
+    document.getElementById('pl-offline-n').textContent = items.length;
+    document.getElementById('pl-offline-s').textContent = items.length === 1 ? '' : 's';
+    document.getElementById('pl-offline-empty').hidden = items.length > 0;
+    list.innerHTML = '';
+    items.forEach(function (it) {
+      var li = document.createElement('li'), d = document.createElement('div'), a = document.createElement('a'),
+          s = document.createElement('small'), b = document.createElement('button');
+      d.className = 't'; a.href = it.url; a.textContent = it.title || it.url;
+      s.textContent = 'Saved ' + new Date(it.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+      b.type = 'button'; b.textContent = 'Remove'; b.setAttribute('aria-label', 'Remove ' + (it.title || it.url) + ' from offline pages');
+      b.addEventListener('click', function () { if (window.ocRemoveOffline) ocRemoveOffline(it.url).then(render); });
+      d.appendChild(a); d.appendChild(s); li.appendChild(d); li.appendChild(b); list.appendChild(li);
+    });
+  }
+  function show(off) {
+    panel.hidden = !off; online.hidden = off;
+    tab.setAttribute('aria-selected', String(off));
+    others.forEach(function (a) { a.setAttribute('aria-selected', String(!off && a.hasAttribute('aria-current'))); });
+    if (off) { render(); history.replaceState(null, '', '#offline'); } else if (location.hash === '#offline') history.replaceState(null, '', location.pathname + location.search);
+  }
+  tab.addEventListener('click', function () { show(panel.hidden); });
+  function start() { render(); if (location.hash === '#offline') show(true); }  // base.html's helpers load after this block
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
 function plFilterPick(ddId, val, label, el) {
   if (typeof fbDdPick === 'function') fbDdPick(ddId, val, label, el);
   document.getElementById('filter-form').submit();

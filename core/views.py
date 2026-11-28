@@ -77,6 +77,14 @@ def project_list(request):
     if stage:
         projects = projects.filter(pipeline_stage=stage)
 
+    # "Read later" tab: only the projects this person saved
+    from .models import ReadLater
+    saved_ids = set(ReadLater.objects.filter(user=request.user, project__isnull=False, project__is_hidden=False)
+                    .values_list('project_id', flat=True))
+    view = 'saved' if request.GET.get('view') == 'saved' else 'all'
+    if view == 'saved':
+        projects = projects.filter(pk__in=saved_ids)
+
     paginator   = Paginator(projects, 12)
     page_number = request.GET.get("page")
     page_obj    = paginator.get_page(page_number)
@@ -113,6 +121,7 @@ def project_list(request):
                                   for k, n in industry_counts.items()), key=lambda c: (-c['count'], c['label'])),
         "all_count": Project.objects.filter(is_hidden=False).count(),
         "selected_label": dict(INDUSTRY_CHOICES).get(industry, ''),
+        "view": view, "saved_ids": saved_ids, "saved_count": len(saved_ids),
     }
     return render(request, "project_list.html", context)
 
@@ -1668,11 +1677,13 @@ def message_innovator(request, user_id):
 # #
 from django.http import JsonResponse
 @login_required
+@require_POST
 def like_project(request, pk):
+    """Like or unlike a project. Returns the new state and count so pages update in place."""
     from .models import Notification
     project = get_object_or_404(Project, pk=pk)
 
-    if request.user in project.liked_by.all():
+    if project.liked_by.filter(pk=request.user.pk).exists():
         project.liked_by.remove(request.user)
         liked = False
     else:
@@ -1684,54 +1695,56 @@ def like_project(request, pk):
                 user=project.owner,
                 notification_type='other',
                 message=f"{actor} liked your project \"{project.title[:60]}\"",
-                link=f"/projects/{project.pk}/",
+                link=project.get_absolute_url(),
             )
-
-    project.save()
-    return JsonResponse({'liked': liked, 'project_id': project.pk})
+    count = project.liked_by.count()
+    return JsonResponse({'liked': liked, 'project_id': project.pk, 'count': count, 'likes_count': count})
 
 
 from django.views.decorators.csrf import csrf_exempt
 import json
 from .models import Project, Rating
 @login_required
-@csrf_exempt
+@require_POST
 def rate_project(request, pk):
-    if request.method == 'POST':
-        try:
-            content_type = request.content_type or ''
-            if 'application/json' in content_type:
-                data = json.loads(request.body)
-                rating_value = int(data.get('rating'))
-            else:
-                rating_value = int(request.POST.get('score', 0))
+    """Rate a project 1–5 (one rating per person; rating again updates it). The project page posts a form; the feed and
+    the innovators directory post JSON with the X-CSRFToken header."""
+    from django.contrib import messages as dj_messages
+    project = get_object_or_404(Project, pk=pk)
+    is_json = 'application/json' in (request.content_type or '')
+    try:
+        raw = json.loads(request.body or b'{}').get('rating') if is_json else request.POST.get('score')
+        rating_value = int(raw)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        rating_value = 0
 
-            project = Project.objects.get(pk=pk)
+    def fail(msg, status=400):
+        if is_json:
+            return JsonResponse({'success': False, 'error': msg}, status=status)
+        dj_messages.error(request, msg)
+        return redirect(project.get_absolute_url())
 
-            _, created = Rating.objects.update_or_create(
-                user=request.user,
-                project=project,
-                defaults={'value': rating_value}
-            )
+    if not 1 <= rating_value <= 5:
+        return fail('Choose 1 to 5 stars.')
+    if project.owner_id == request.user.pk:
+        return fail("You can't rate your own project.", 403)
 
-            avg = project.average_rating()
-
-            # Notify project owner
-            from .models import Notification
-            Notification.objects.create(
-                user=project.owner,
-                message=f"{request.user.get_full_name() or request.user.username} rated your project \"{project.title}\" {rating_value}/5.",
-                notification_type='other',
-                link=f'/projects/{project.pk}/',
-            )
-
-            if request.headers.get('Accept') == 'application/json' or 'application/json' in content_type:
-                return JsonResponse({'success': True, 'rating': avg})
-            from django.contrib import messages as dj_messages
-            dj_messages.success(request, "Rating submitted!")
-            return redirect('project_detail', pk=pk)
-        except Exception as e:
-            return JsonResponse({'success': False, 'error': str(e)})
+    previous = Rating.objects.filter(user=request.user, project=project).values_list('value', flat=True).first()
+    Rating.objects.update_or_create(user=request.user, project=project, defaults={'value': rating_value})
+    if previous != rating_value:  # no repeat notification for the same score
+        from .models import Notification
+        Notification.objects.create(
+            user=project.owner,
+            message=f"{request.user.get_full_name() or request.user.username} rated your project \"{project.title}\" {rating_value}/5.",
+            notification_type='other',
+            link=project.get_absolute_url(),
+        )
+    avg = project.average_rating()
+    if is_json or request.headers.get('Accept') == 'application/json':
+        return JsonResponse({'success': True, 'rating': rating_value, 'average': avg,
+                             'count': Rating.objects.filter(project=project).count()})
+    dj_messages.success(request, f'Thanks: you rated this project {rating_value} of 5.')
+    return redirect(project.get_absolute_url())
   
 @login_required
 def message_investor(request, investor_id):
@@ -6370,63 +6383,91 @@ def start_post_conversation(request, post_id):
     return redirect('chat_page', slug=conv.slug)
 
 # --- projects ---
+def _project_chat(project, user):
+    """The private conversation between this person and the project's owner about the project (the same one
+    "Contact Founder" opens), created when needed. Never a shared chat with everyone who wrote about the project."""
+    from .models import Conversation
+    conv = (Conversation.objects.filter(participants=user).filter(participants=project.owner)
+            .filter(context_type='project', project=project).first())
+    if not conv:
+        conv = Conversation.objects.create(context_type='project', project=project)
+        conv.participants.add(user, project.owner)
+    return conv
+
+
+def _project_request_done(request, project, ok_text):
+    from django.http import JsonResponse as _J
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return _J({'success': True, 'message': ok_text})
+    messages.success(request, ok_text)
+    return redirect(project.get_absolute_url())
+
+
 @login_required
+@require_POST
 def project_collaborate(request, project_id):
-    from .models import ProjectCollaboration, Notification, Conversation, Message as Msg
+    from .models import ProjectCollaboration, Notification, Message as Msg
     project = get_object_or_404(Project, pk=project_id)
-    if request.method == 'POST':
-        msg_text = (request.POST.get('message') or request.POST.get('message_text', '')).strip()
-        role = request.POST.get('role', '')
-        if msg_text:
-            collab, _ = ProjectCollaboration.objects.get_or_create(
-                project=project, from_user=request.user,
-                defaults={'message': msg_text, 'status': 'pending'}
-            )
-            # Notify project owner
-            Notification.objects.create(
-                user=project.owner,
-                notification_type='other',
-                message=f"{request.user.get_full_name() or request.user.username} wants to collaborate on '{project.title}': {msg_text[:120]}",
-                link=f"/projects/{project.pk}/",
-            )
-            # Send as a direct message too
-            conv, _ = Conversation.objects.get_or_create(
-                context_type='project', project=project,
-                defaults={}
-            )
-            conv.participants.add(request.user, project.owner)   # no-op for existing members
-            Msg.objects.create(conversation=conv, sender=request.user, content=msg_text)
-            messages.success(request, "Collaboration request sent!")
-    return redirect(request.META.get('HTTP_REFERER', '/app/'))
+    msg_text = (request.POST.get('message') or request.POST.get('message_text', '')).strip()[:2000]
+    role = (request.POST.get('role') or '').strip()[:80]
+    if project.owner_id == request.user.pk:
+        messages.error(request, "This is your own project.")
+        return redirect(project.get_absolute_url())
+    if not msg_text:
+        messages.error(request, 'Write a short message to send with your request.')
+        return redirect(project.get_absolute_url())
+    text = (f'Collaboration request ({role}): ' if role else 'Collaboration request: ') + msg_text
+    conv = _project_chat(project, request.user)
+    collab, created = ProjectCollaboration.objects.get_or_create(
+        project=project, from_user=request.user, defaults={'message': text, 'status': 'pending', 'conversation': conv})
+    if not created:
+        collab.message, collab.status = text, 'pending'
+        collab.save(update_fields=['message', 'status'])
+    Msg.objects.create(conversation=conv, sender=request.user, recipient=project.owner, content=text)
+    Notification.objects.create(
+        user=project.owner, notification_type='other',
+        message=f"{request.user.get_full_name() or request.user.username} wants to collaborate on '{project.title}': {msg_text[:120]}",
+        link=f'/chat/{conv.slug}/',
+    )
+    return _project_request_done(request, project, f'Request sent. {project.owner.first_name or "The founder"} will reply in Messages.')
 
 
 @login_required
+@require_POST
 def project_send_proposal(request, project_id):
-    from .models import ProjectProposal, Notification, Conversation, Message as Msg
+    from decimal import Decimal, InvalidOperation
+    from .models import ProjectProposal, Notification, Message as Msg
     project = get_object_or_404(Project, pk=project_id)
-    if request.method == 'POST':
-        msg_text = (request.POST.get('message') or request.POST.get('message_text', '')).strip()
-        amount = request.POST.get('amount', '')
-        equity = request.POST.get('equity_percentage', '')
-        if msg_text:
-            ProjectProposal.objects.get_or_create(
-                project=project, from_user=request.user,
-                defaults={'message': msg_text, 'amount': amount, 'status': 'pending'}
-            )
-            Notification.objects.create(
-                user=project.owner,
-                notification_type='other',
-                message=f"{request.user.get_full_name() or request.user.username} sent an investment proposal for '{project.title}': {msg_text[:120]}",
-                link=f"/projects/{project.pk}/",
-            )
-            conv, _ = Conversation.objects.get_or_create(
-                context_type='project', project=project,
-                defaults={}
-            )
-            conv.participants.add(request.user, project.owner)   # no-op for existing members
-            Msg.objects.create(conversation=conv, sender=request.user, content=msg_text)
-            messages.success(request, "Proposal sent!")
-    return redirect(request.META.get('HTTP_REFERER', '/app/'))
+    msg_text = (request.POST.get('message') or request.POST.get('message_text', '')).strip()[:2000]
+    amount = (request.POST.get('amount') or '').strip()[:100]
+    try:
+        equity = Decimal(request.POST.get('equity_percentage') or '')
+        equity = equity if 0 <= equity <= 100 else None
+    except (InvalidOperation, ValueError):
+        equity = None
+    if project.owner_id == request.user.pk:
+        messages.error(request, "This is your own project.")
+        return redirect(project.get_absolute_url())
+    if not msg_text or not amount:
+        messages.error(request, 'Enter an amount and a message for your proposal.')
+        return redirect(project.get_absolute_url())
+    pct = (f'{equity:f}'.rstrip('0').rstrip('.') if '.' in f'{equity:f}' else f'{equity:f}') if equity is not None else ''
+    terms = f'USD {amount}' + (f' for {pct}% equity' if pct else '')
+    text = f'Investment proposal: {terms}. {msg_text}'
+    conv = _project_chat(project, request.user)
+    proposal, created = ProjectProposal.objects.get_or_create(
+        project=project, from_user=request.user,
+        defaults={'message': msg_text, 'amount': amount, 'equity_percentage': equity, 'status': 'pending'})
+    if not created:
+        proposal.message, proposal.amount, proposal.equity_percentage, proposal.status = msg_text, amount, equity, 'pending'
+        proposal.save(update_fields=['message', 'amount', 'equity_percentage', 'status'])
+    Msg.objects.create(conversation=conv, sender=request.user, recipient=project.owner, content=text)
+    Notification.objects.create(
+        user=project.owner, notification_type='other',
+        message=f"{request.user.get_full_name() or request.user.username} sent an investment proposal for '{project.title}' ({terms})",
+        link=f'/chat/{conv.slug}/',
+    )
+    return _project_request_done(request, project, f'Proposal sent. {project.owner.first_name or "The founder"} will reply in Messages.')
 
 # --- jobs ---
 @login_required
@@ -7846,7 +7887,9 @@ def service_worker(request):
     import os
     from django.http import HttpResponse
     from django.conf import settings
-    sw_path = os.path.join(settings.STATICFILES_DIRS[0] if settings.STATICFILES_DIRS else settings.STATIC_ROOT, 'js', 'service-worker.js')
+    from django.contrib.staticfiles import finders
+    # core/static/js/service-worker.js (found by the app finder), else the collected copy in STATIC_ROOT
+    sw_path = finders.find('js/service-worker.js') or os.path.join(str(settings.STATIC_ROOT or ''), 'js', 'service-worker.js')
     if not os.path.exists(sw_path):
         # Try alternate locations
         for sd in getattr(settings, 'STATICFILES_DIRS', []):
@@ -7857,7 +7900,9 @@ def service_worker(request):
     try:
         with open(sw_path, 'r') as f:
             content = f.read()
-        return HttpResponse(content, content_type='application/javascript')
+        response = HttpResponse(content, content_type='application/javascript')
+        response['Cache-Control'] = 'no-cache'  # browsers pick up a new worker on the next visit
+        return response
     except FileNotFoundError:
         return HttpResponse('// Service worker not found', content_type='application/javascript', status=404)
 
