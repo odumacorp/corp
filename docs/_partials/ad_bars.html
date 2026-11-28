@@ -1,16 +1,16 @@
 {# One bar per day. chart: {'points': [{'day','n' (None = not counted),'pct','note'}], 'top', 'n'}; hid: unique id; unit/unit_pl #}
-<div class="ad-chart" style="--bars:{{ chart.n }}">
-  <div class="ad-y" aria-hidden="true"><span>{{ chart.top|default:"0" }}</span><span>0</span></div>
-  <div class="ad-plot">
-    <ol class="ad-bars{% if chart.n > 45 %} dense{% endif %}" aria-labelledby="{{ hid }}">
+<div class="stx-chart" style="--bars:{{ chart.n }}">
+  <div class="stx-y" aria-hidden="true"><span>{{ chart.top|default:"0" }}</span><span>0</span></div>
+  <div class="stx-plot">
+    <ol class="stx-bars{% if chart.n > 45 %} dense{% endif %}" aria-labelledby="{{ hid }}">
       {% for d in chart.points %}
-      <li class="ad-bar{% if d.n is None %} none{% elif d.n == 0 %} zero{% endif %}" tabindex="0"
+      <li class="stx-bar{% if d.n is None %} none{% elif d.n == 0 %} zero{% endif %}" tabindex="0"
           aria-label="{{ d.day|date:'j M' }}: {% if d.n is None %}not counted{% else %}{{ d.n }} {% if d.n == 1 %}{{ unit }}{% else %}{{ unit_pl }}{% endif %}{% endif %}{% if d.note and d.n is not None %} ({{ d.note }}){% endif %}">
         <i style="height:{{ d.pct }}%"></i>
-        <span class="ad-tip" aria-hidden="true">{{ d.day|date:"D j M" }}<b>{% if d.n is None %}Not counted{% else %}{{ d.n }} {% if d.n == 1 %}{{ unit }}{% else %}{{ unit_pl }}{% endif %}{% endif %}</b>{{ d.note }}</span>
+        <span class="stx-tip" aria-hidden="true">{{ d.day|date:"D j M" }}<b>{% if d.n is None %}Not counted{% else %}{{ d.n }} {% if d.n == 1 %}{{ unit }}{% else %}{{ unit_pl }}{% endif %}{% endif %}</b>{{ d.note }}</span>
       </li>
       {% endfor %}
     </ol>
   </div>
-  <div class="ad-x" aria-hidden="true"><span>{{ chart.points.0.day|date:"j M" }}</span><span>Today</span></div>
+  <div class="stx-x" aria-hidden="true"><span>{{ chart.points.0.day|date:"j M" }}</span><span>Today</span></div>
 </div>

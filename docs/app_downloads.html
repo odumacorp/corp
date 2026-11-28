@@ -6,174 +6,174 @@
 {% include '_partials/directory_css.html' %}
 <style>
 .ad{--ink:#0F1B33;--body:#4A5568;--muted:#5B6475;--line:#E2E6EE;--blue:#004AAD;--deep:#003A8C;--tint:#E1EAF7;--up:#0E7A3E;--down:#B42318}
-.ad-hero-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.ad-kpi{display:inline-flex;align-items:baseline;gap:8px;margin:0 0 18px;padding:8px 14px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:14px;color:var(--muted)}
-.ad-kpi b{font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
-.ad-pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 16px}
-.ad-pick-label{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.ad-solutions{display:flex;flex-wrap:wrap;gap:8px}
-.ad-solutions a{display:inline-flex;flex-direction:column;justify-content:center;min-height:48px;padding:6px 16px;border-radius:14px;background:#fff;border:1.5px solid var(--line);color:var(--ink);text-decoration:none;line-height:1.25}
-.ad-solutions a b{font-size:15px}
-.ad-solutions a small{font-size:12px;color:var(--muted);font-weight:600}
-.ad-solutions a:hover{border-color:var(--blue)}
-.ad-solutions a[aria-current="page"]{border-color:var(--blue);background:var(--tint);box-shadow:inset 0 0 0 1px var(--blue)}
-.ad-solutions a[aria-current="page"] small{color:var(--deep)}
-.ad-solutions a:focus-visible,.ad-range a:focus-visible{outline:3px solid #8FB8FF;outline-offset:2px}
-.ad-range{display:inline-flex;padding:4px;border-radius:999px;background:#fff;border:1px solid var(--line);gap:2px}
-.ad-range a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:700;color:var(--muted);text-decoration:none}
-.ad-range a[aria-current="true"]{background:var(--blue);color:#fff}
-.ad-range a:not([aria-current="true"]):hover{background:var(--tint);color:var(--deep)}
-.ad-main{padding:26px 0 60px;display:grid;gap:22px}
-.ad-card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 2px rgba(15,27,51,.04),0 6px 20px rgba(15,27,51,.05);padding:22px;scroll-margin-top:90px;min-width:0}
-.ad-card:target{box-shadow:0 0 0 3px rgba(0,74,173,.3)}
-.ad-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:16px}
-.ad-head h2{margin:0;font-size:22px;color:var(--ink);letter-spacing:-.01em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.ad-tag{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--tint);color:var(--deep);letter-spacing:.02em}
-.ad-links{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
-.ad-links a{font-weight:600;color:var(--blue);text-decoration:none;min-height:32px;display:inline-flex;align-items:center}
-.ad-links a:hover{text-decoration:underline}
-.ad-warn{margin:0 0 16px;padding:10px 14px;border-radius:10px;background:#FEF7E6;color:#7A4A00;font-size:14.5px}
-.ad-group{margin:26px 0 0;padding-top:22px;border-top:1px solid var(--line)}
-.ad-group>h3{margin:0 0 4px;font-size:18px;color:var(--ink)}
-.ad-group>p.ad-sub{margin:0 0 14px;font-size:14px;color:var(--muted)}
-.ad-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
-.ad-tiles.three{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media (max-width:900px){.ad-tiles,.ad-tiles.three{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.ad-tile{padding:14px 16px;border-radius:14px;background:#F7F9FC;border:1px solid var(--line);min-width:0}
-.ad-tile small{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px}
-.ad-tile b{display:block;font-size:28px;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.ad-tile>span{display:block;font-size:13px;color:var(--muted);margin-top:4px}
-.ad-tile--hero{background:var(--tint);border-color:#C9D8F0}
-.ad-tile--hero b{color:var(--deep)}
-.ad-chg{display:inline-flex;align-items:center;gap:3px;font-weight:700}
-.ad-chg.up{color:var(--up)}.ad-chg.down{color:var(--down)}.ad-chg.flat{color:var(--muted)}
-.ad-sec{margin:0 0 10px;font-size:15px;font-weight:700;color:var(--ink)}
+.stx-hero-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.stx-kpi{display:inline-flex;align-items:baseline;gap:8px;margin:0 0 18px;padding:8px 14px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:14px;color:var(--muted)}
+.stx-kpi b{font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+.stx-pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 16px}
+.stx-pick-label{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.stx-solutions{display:flex;flex-wrap:wrap;gap:8px}
+.stx-solutions a{display:inline-flex;flex-direction:column;justify-content:center;min-height:48px;padding:6px 16px;border-radius:14px;background:#fff;border:1.5px solid var(--line);color:var(--ink);text-decoration:none;line-height:1.25}
+.stx-solutions a b{font-size:15px}
+.stx-solutions a small{font-size:12px;color:var(--muted);font-weight:600}
+.stx-solutions a:hover{border-color:var(--blue)}
+.stx-solutions a[aria-current="page"]{border-color:var(--blue);background:var(--tint);box-shadow:inset 0 0 0 1px var(--blue)}
+.stx-solutions a[aria-current="page"] small{color:var(--deep)}
+.stx-solutions a:focus-visible,.stx-range a:focus-visible{outline:3px solid #8FB8FF;outline-offset:2px}
+.stx-range{display:inline-flex;padding:4px;border-radius:999px;background:#fff;border:1px solid var(--line);gap:2px}
+.stx-range a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:700;color:var(--muted);text-decoration:none}
+.stx-range a[aria-current="true"]{background:var(--blue);color:#fff}
+.stx-range a:not([aria-current="true"]):hover{background:var(--tint);color:var(--deep)}
+.stx-main{padding:26px 0 60px;display:grid;gap:22px}
+.stx-card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 2px rgba(15,27,51,.04),0 6px 20px rgba(15,27,51,.05);padding:22px;scroll-margin-top:90px;min-width:0}
+.stx-card:target{box-shadow:0 0 0 3px rgba(0,74,173,.3)}
+.stx-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:16px}
+.stx-head h2{margin:0;font-size:22px;color:var(--ink);letter-spacing:-.01em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stx-tag{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--tint);color:var(--deep);letter-spacing:.02em}
+.stx-links{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.stx-links a{font-weight:600;color:var(--blue);text-decoration:none;min-height:32px;display:inline-flex;align-items:center}
+.stx-links a:hover{text-decoration:underline}
+.stx-warn{margin:0 0 16px;padding:10px 14px;border-radius:10px;background:#FEF7E6;color:#7A4A00;font-size:14.5px}
+.stx-group{margin:26px 0 0;padding-top:22px;border-top:1px solid var(--line)}
+.stx-group>h3{margin:0 0 4px;font-size:18px;color:var(--ink)}
+.stx-group>p.stx-sub{margin:0 0 14px;font-size:14px;color:var(--muted)}
+.stx-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.stx-tiles.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:900px){.stx-tiles,.stx-tiles.three{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stx-tile{padding:14px 16px;border-radius:14px;background:#F7F9FC;border:1px solid var(--line);min-width:0}
+.stx-tile small{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.stx-tile b{display:block;font-size:28px;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.stx-tile>span{display:block;font-size:13px;color:var(--muted);margin-top:4px}
+.stx-tile--hero{background:var(--tint);border-color:#C9D8F0}
+.stx-tile--hero b{color:var(--deep)}
+.stx-chg{display:inline-flex;align-items:center;gap:3px;font-weight:700}
+.stx-chg.up{color:var(--up)}.stx-chg.down{color:var(--down)}.stx-chg.flat{color:var(--muted)}
+.stx-sec{margin:0 0 10px;font-size:15px;font-weight:700;color:var(--ink)}
 /* bars */
-.ad-chart{position:relative;margin:0 0 6px;padding-left:34px}
-.ad-y{position:absolute;left:0;top:0;bottom:22px;display:flex;flex-direction:column;justify-content:space-between;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;width:28px}
-.ad-plot{position:relative;height:150px;border-bottom:1px solid #C9D2DF;background:linear-gradient(#EEF1F6 1px,transparent 1px) 0 0/100% 50%}
-.ad-small .ad-plot{height:96px}
-.ad-bars{list-style:none;margin:0;padding:0;position:absolute;inset:0;display:grid;grid-template-columns:repeat(var(--bars,30),minmax(0,1fr));gap:2px;align-items:end}
-.ad-bars.dense{gap:1px}
-.ad-bar{position:relative;height:100%;display:flex;align-items:flex-end;outline:none}
-.ad-bar i{display:block;width:100%;background:var(--blue);border-radius:4px 4px 0 0}
-.ad-bars.dense .ad-bar i{border-radius:2px 2px 0 0}
-.ad-bar.zero i{height:2px!important;background:#9DB3D6;border-radius:1px}
-.ad-bar.none i{height:2px!important;background:transparent;border-top:2px dotted #C9D2DF;border-radius:0}
-.ad-bar:hover i,.ad-bar:focus-visible i{background:var(--deep)}
-.ad-bar:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--blue);border-radius:4px}
-.ad-tip{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:3;display:none;min-width:140px;padding:8px 10px;border-radius:10px;background:var(--ink);color:#fff;font-size:13px;line-height:1.4;text-align:left;box-shadow:0 8px 20px rgba(15,27,51,.25);pointer-events:none;white-space:nowrap}
-.ad-tip b{display:block;font-size:15px}
-.ad-bar:hover .ad-tip,.ad-bar:focus-visible .ad-tip{display:block}
-.ad-bar:nth-child(-n+5) .ad-tip{left:0;transform:none}
-.ad-bar:nth-last-child(-n+5) .ad-tip{left:auto;right:0;transform:none}
-.ad-x{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding-top:6px}
-.ad-note{margin:6px 0 0;font-size:13px;color:var(--muted)}
-.ad-trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-@media (max-width:900px){.ad-trio{grid-template-columns:minmax(0,1fr)}}
-.ad-trio h4{margin:0 0 8px;font-size:14px;color:var(--ink)}
-.ad-trio h4 small{font-weight:400;color:var(--muted)}
+.stx-chart{position:relative;margin:0 0 6px;padding-left:34px}
+.stx-y{position:absolute;left:0;top:0;bottom:22px;display:flex;flex-direction:column;justify-content:space-between;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;width:28px}
+.stx-plot{position:relative;height:150px;border-bottom:1px solid #C9D2DF;background:linear-gradient(#EEF1F6 1px,transparent 1px) 0 0/100% 50%}
+.stx-small .stx-plot{height:96px}
+.stx-bars{list-style:none;margin:0;padding:0;position:absolute;inset:0;display:grid;grid-template-columns:repeat(var(--bars,30),minmax(0,1fr));gap:2px;align-items:end}
+.stx-bars.dense{gap:1px}
+.stx-bar{position:relative;height:100%;display:flex;align-items:flex-end;outline:none}
+.stx-bar i{display:block;width:100%;background:var(--blue);border-radius:4px 4px 0 0}
+.stx-bars.dense .stx-bar i{border-radius:2px 2px 0 0}
+.stx-bar.zero i{height:2px!important;background:#9DB3D6;border-radius:1px}
+.stx-bar.none i{height:2px!important;background:transparent;border-top:2px dotted #C9D2DF;border-radius:0}
+.stx-bar:hover i,.stx-bar:focus-visible i{background:var(--deep)}
+.stx-bar:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--blue);border-radius:4px}
+.stx-tip{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:3;display:none;min-width:140px;padding:8px 10px;border-radius:10px;background:var(--ink);color:#fff;font-size:13px;line-height:1.4;text-align:left;box-shadow:0 8px 20px rgba(15,27,51,.25);pointer-events:none;white-space:nowrap}
+.stx-tip b{display:block;font-size:15px}
+.stx-bar:hover .stx-tip,.stx-bar:focus-visible .stx-tip{display:block}
+.stx-bar:nth-child(-n+5) .stx-tip{left:0;transform:none}
+.stx-bar:nth-last-child(-n+5) .stx-tip{left:auto;right:0;transform:none}
+.stx-x{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding-top:6px}
+.stx-note{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.stx-trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media (max-width:900px){.stx-trio{grid-template-columns:minmax(0,1fr)}}
+.stx-trio h4{margin:0 0 8px;font-size:14px;color:var(--ink)}
+.stx-trio h4 small{font-weight:400;color:var(--muted)}
 /* funnel */
-.ad-funnel{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.ad-funnel li{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr) 96px;gap:12px;align-items:center}
-@media (max-width:700px){.ad-funnel li{grid-template-columns:minmax(0,1fr) 88px}.ad-funnel .bar{grid-column:1/-1;order:3}}
-.ad-funnel .lbl b{display:block;font-size:14.5px;color:var(--ink)}
-.ad-funnel .lbl span{display:block;font-size:12.5px;color:var(--muted);line-height:1.35}
-.ad-funnel .bar{height:28px;border-radius:6px;background:#F1F4F9;position:relative;overflow:hidden}
-.ad-funnel .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--blue)}
-.ad-funnel li:nth-child(2) .bar i{background:#1B64BE}.ad-funnel li:nth-child(3) .bar i{background:#338CED}.ad-funnel li:nth-child(4) .bar i{background:#6AABF1}
-.ad-funnel .val{text-align:right;font-variant-numeric:tabular-nums}
-.ad-funnel .val b{display:block;font-size:18px;color:var(--ink)}
-.ad-funnel .val span{font-size:12px;color:var(--muted);white-space:nowrap}
+.stx-funnel{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.stx-funnel li{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr) 96px;gap:12px;align-items:center}
+@media (max-width:700px){.stx-funnel li{grid-template-columns:minmax(0,1fr) 88px}.stx-funnel .bar{grid-column:1/-1;order:3}}
+.stx-funnel .lbl b{display:block;font-size:14.5px;color:var(--ink)}
+.stx-funnel .lbl span{display:block;font-size:12.5px;color:var(--muted);line-height:1.35}
+.stx-funnel .bar{height:28px;border-radius:6px;background:#F1F4F9;position:relative;overflow:hidden}
+.stx-funnel .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--blue)}
+.stx-funnel li:nth-child(2) .bar i{background:#1B64BE}.stx-funnel li:nth-child(3) .bar i{background:#338CED}.stx-funnel li:nth-child(4) .bar i{background:#6AABF1}
+.stx-funnel .val{text-align:right;font-variant-numeric:tabular-nums}
+.stx-funnel .val b{display:block;font-size:18px;color:var(--ink)}
+.stx-funnel .val span{font-size:12px;color:var(--muted);white-space:nowrap}
 /* channel mix */
-.ad-mix{display:flex;height:22px;border-radius:6px;overflow:hidden;gap:2px;background:#fff;margin:0 0 12px}
-.ad-mix i{display:block;height:100%;min-width:3px}
-.ad-mix-legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--body)}
-.ad-mix-legend li{display:flex;align-items:center;gap:8px}
-.ad-mix-legend .sw{width:12px;height:12px;border-radius:3px;flex:none}
-.ad-mix-legend b{color:var(--ink);font-variant-numeric:tabular-nums}
-.ad-2col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
-@media (max-width:900px){.ad-2col{grid-template-columns:minmax(0,1fr)}}
-.ad-low{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:#FEF3C7;color:#92400E}
+.stx-mix{display:flex;height:22px;border-radius:6px;overflow:hidden;gap:2px;background:#fff;margin:0 0 12px}
+.stx-mix i{display:block;height:100%;min-width:3px}
+.stx-mix-legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--body)}
+.stx-mix-legend li{display:flex;align-items:center;gap:8px}
+.stx-mix-legend .sw{width:12px;height:12px;border-radius:3px;flex:none}
+.stx-mix-legend b{color:var(--ink);font-variant-numeric:tabular-nums}
+.stx-2col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media (max-width:900px){.stx-2col{grid-template-columns:minmax(0,1fr)}}
+.stx-low{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:#FEF3C7;color:#92400E}
 /* tables */
-.ad-more{margin-top:10px;font-size:14px}
-.ad-more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height:32px;display:inline-flex;align-items:center}
-.ad-table{width:100%;border-collapse:collapse;font-size:14.5px}
-.ad-table th{text-align:left;font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;border-bottom:1px solid var(--line)}
-.ad-table td{padding:10px;border-bottom:1px solid #EEF1F6;color:var(--body);vertical-align:middle}
-.ad-table td.n,.ad-table th.n{text-align:right;font-variant-numeric:tabular-nums}
-.ad-table td.n b{color:var(--ink)}
-.ad-table tr:last-child td{border-bottom:0}
-.ad-share{display:inline-block;width:60px;height:6px;border-radius:3px;background:#EEF1F6;vertical-align:middle;margin-left:8px;overflow:hidden}
-.ad-share i{display:block;height:100%;background:var(--blue)}
-.ad-scroll{overflow-x:auto;margin:0 -4px;padding:0 4px}
-.ad-pre{font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:#FEF3C7;color:#92400E;margin-left:6px}
-.ad-off{font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:#EEF1F6;color:var(--muted);margin-left:6px}
-.ad-empty{padding:28px 22px;text-align:center;color:var(--muted)}
-.ad-defs{margin-top:22px;font-size:14px;color:var(--body)}
-.ad-defs dl{margin:10px 0 0;display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);gap:8px 16px}
-.ad-defs dt{font-weight:700;color:var(--ink)}
-.ad-defs dd{margin:0}
-@media (max-width:700px){.ad-defs dl{grid-template-columns:minmax(0,1fr)}.ad-defs dd{margin-bottom:6px}}
+.stx-more{margin-top:10px;font-size:14px}
+.stx-more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height:32px;display:inline-flex;align-items:center}
+.stx-table{width:100%;border-collapse:collapse;font-size:14.5px}
+.stx-table th{text-align:left;font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;border-bottom:1px solid var(--line)}
+.stx-table td{padding:10px;border-bottom:1px solid #EEF1F6;color:var(--body);vertical-align:middle}
+.stx-table td.n,.stx-table th.n{text-align:right;font-variant-numeric:tabular-nums}
+.stx-table td.n b{color:var(--ink)}
+.stx-table tr:last-child td{border-bottom:0}
+.stx-share{display:inline-block;width:60px;height:6px;border-radius:3px;background:#EEF1F6;vertical-align:middle;margin-left:8px;overflow:hidden}
+.stx-share i{display:block;height:100%;background:var(--blue)}
+.stx-scroll{overflow-x:auto;margin:0 -4px;padding:0 4px}
+.stx-pre{font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:#FEF3C7;color:#92400E;margin-left:6px}
+.stx-off{font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:#EEF1F6;color:var(--muted);margin-left:6px}
+.stx-empty{padding:28px 22px;text-align:center;color:var(--muted)}
+.stx-defs{margin-top:22px;font-size:14px;color:var(--body)}
+.stx-defs dl{margin:10px 0 0;display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);gap:8px 16px}
+.stx-defs dt{font-weight:700;color:var(--ink)}
+.stx-defs dd{margin:0}
+@media (max-width:700px){.stx-defs dl{grid-template-columns:minmax(0,1fr)}.stx-defs dd{margin-bottom:6px}}
 /* channel tabs */
-.ad-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:4px;margin:0 0 20px;border-radius:999px;background:#F1F4F9;border:1px solid var(--line);width:max-content;max-width:100%}
-.ad-tabs button{min-height:40px;padding:0 18px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
-.ad-tabs button:hover{color:var(--deep);background:#fff}
-.ad-tabs button[aria-selected="true"]{background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(0,74,173,.25)}
-.ad-tabs button:focus-visible{outline:3px solid #8FB8FF;outline-offset:2px}
-@media (max-width:560px){.ad-tabs{width:100%;border-radius:16px}.ad-tabs button{flex:1 1 45%;border-radius:12px;padding:0 10px}}
-.ad-panel{outline:none}
-.ad-panel-h{position:absolute;left:-9999px}
-.js-tabs .ad-panel-h{position:absolute;left:-9999px}
-html:not(.ad-js) .ad-panel-h{position:static;margin:24px 0 12px;font-size:20px;color:var(--ink)}
-.ad-block{margin:24px 0 0;padding-top:20px;border-top:1px solid var(--line)}
-.ad-h3{margin:0 0 6px;font-size:18px;color:var(--ink)}
-.ad-h4{margin:0 0 8px;font-size:15px;color:var(--ink)}
-.ad-sub{margin:0 0 14px;font-size:14px;color:var(--muted)}
-.ad-tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 28px}
-@media (max-width:900px){.ad-tables{grid-template-columns:minmax(0,1fr)}}
-.ad-tiles{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.stx-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:4px;margin:0 0 20px;border-radius:999px;background:#F1F4F9;border:1px solid var(--line);width:max-content;max-width:100%}
+.stx-tabs button{min-height:40px;padding:0 18px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.stx-tabs button:hover{color:var(--deep);background:#fff}
+.stx-tabs button[aria-selected="true"]{background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(0,74,173,.25)}
+.stx-tabs button:focus-visible{outline:3px solid #8FB8FF;outline-offset:2px}
+@media (max-width:560px){.stx-tabs{width:100%;border-radius:16px}.stx-tabs button{flex:1 1 45%;border-radius:12px;padding:0 10px}}
+.stx-panel{outline:none}
+.stx-panel-h{position:absolute;left:-9999px}
+.js-tabs .stx-panel-h{position:absolute;left:-9999px}
+html:not(.stx-js) .stx-panel-h{position:static;margin:24px 0 12px;font-size:20px;color:var(--ink)}
+.stx-block{margin:24px 0 0;padding-top:20px;border-top:1px solid var(--line)}
+.stx-h3{margin:0 0 6px;font-size:18px;color:var(--ink)}
+.stx-h4{margin:0 0 8px;font-size:15px;color:var(--ink)}
+.stx-sub{margin:0 0 14px;font-size:14px;color:var(--muted)}
+.stx-tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 28px}
+@media (max-width:900px){.stx-tables{grid-template-columns:minmax(0,1fr)}}
+.stx-tiles{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
 /* manage */
-.ad-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px}
-@media (max-width:820px){.ad-form{grid-template-columns:minmax(0,1fr)}}
-.ad-form .full{grid-column:1/-1}
-.ad-form label{display:block;font-size:14px;font-weight:600;color:var(--ink);margin-bottom:4px}
-.ad-form label span{font-weight:400;color:var(--muted)}
-.ad-form input[type=text],.ad-form input[type=url],.ad-form input[type=number],.ad-form select{width:100%;min-height:44px;padding:9px 12px;border:1px solid #C9D3E1;border-radius:10px;font-family:inherit;font-size:15px;color:var(--ink);background:#fff}
-.ad-form input:focus,.ad-form select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,74,173,.15)}
-.ad-check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:400!important}
-.ad-check input{width:20px;height:20px}
-.ad-acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.ad-list{list-style:none;margin:0 0 22px;padding:0;display:grid;gap:10px}
-.ad-list>li{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
-.ad-list summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;cursor:pointer;min-height:40px;list-style:none}
-.ad-list summary::-webkit-details-marker{display:none}
-.ad-list summary b{color:var(--ink)}
-.ad-list summary .ad-edit{margin-left:auto;font-size:14px;font-weight:600;color:var(--blue)}
-.ad-list details[open] summary{margin-bottom:12px}
-.ad-del{margin-top:10px}
-.ad-btn-danger{background:#fff;border:1.5px solid #F2C4C4;color:#A12020}
-.ad-btn-danger:hover{border-color:#A12020}
+.stx-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px}
+@media (max-width:820px){.stx-form{grid-template-columns:minmax(0,1fr)}}
+.stx-form .full{grid-column:1/-1}
+.stx-form label{display:block;font-size:14px;font-weight:600;color:var(--ink);margin-bottom:4px}
+.stx-form label span{font-weight:400;color:var(--muted)}
+.stx-form input[type=text],.stx-form input[type=url],.stx-form input[type=number],.stx-form select{width:100%;min-height:44px;padding:9px 12px;border:1px solid #C9D3E1;border-radius:10px;font-family:inherit;font-size:15px;color:var(--ink);background:#fff}
+.stx-form input:focus,.stx-form select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,74,173,.15)}
+.stx-check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:400!important}
+.stx-check input{width:20px;height:20px}
+.stx-acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.stx-list{list-style:none;margin:0 0 22px;padding:0;display:grid;gap:10px}
+.stx-list>li{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stx-list summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;cursor:pointer;min-height:40px;list-style:none}
+.stx-list summary::-webkit-details-marker{display:none}
+.stx-list summary b{color:var(--ink)}
+.stx-list summary .stx-edit{margin-left:auto;font-size:14px;font-weight:600;color:var(--blue)}
+.stx-list details[open] summary{margin-bottom:12px}
+.stx-del{margin-top:10px}
+.stx-btn-danger{background:#fff;border:1.5px solid #F2C4C4;color:#A12020}
+.stx-btn-danger:hover{border-color:#A12020}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="dir ad">
-  <section class="dir-hero" aria-labelledby="ad-title">
+  <section class="dir-hero" aria-labelledby="stx-title">
     <div class="dir-wrap">
       <span class="dir-eyebrow">Admin</span>
-      <h1 id="ad-title">App downloads</h1>
+      <h1 id="stx-title">App downloads</h1>
       <p>Pick a solution to see how many people download it, sign up, keep using it and on which channel.</p>
       {% if solutions %}
-      <div class="ad-pick">
-        <span class="ad-pick-label" id="pick-label">Solution</span>
-        <nav class="ad-solutions" aria-labelledby="pick-label">
+      <div class="stx-pick">
+        <span class="stx-pick-label" id="pick-label">Solution</span>
+        <nav class="stx-solutions" aria-labelledby="pick-label">
           {% for a in solutions %}<a href="?app={{ a.pk }}&amp;range={{ range }}" aria-current="{% if selected and a.pk == selected.pk %}page{% else %}false{% endif %}"><b>{{ a.name }}</b><small>{{ a.get_platform_display }}</small></a>{% endfor %}
         </nav>
       </div>
       {% endif %}
-      <div class="ad-hero-row">
-        <nav class="ad-range" aria-label="Period">
+      <div class="stx-hero-row">
+        <nav class="stx-range" aria-label="Period">
           {% for r in ranges %}<a href="?{% if selected %}app={{ selected.pk }}&amp;{% endif %}range={{ r }}" aria-current="{% if r == range %}true{% else %}false{% endif %}">{{ r }} days</a>{% endfor %}
         </nav>
         <a class="dir-btn dir-btn--ghost" href="{% url 'admin_panel' %}">Admin panel</a>
@@ -182,13 +182,13 @@ html:not(.ad-js) .ad-panel-h{position:static;margin:24px 0 12px;font-size:20px;c
     </div>
   </section>
 
-  <div class="dir-wrap ad-main">
+  <div class="dir-wrap stx-main">
     {% for s in stats %}
     {% with a=s.app u=s.usage pks=s.app.pk|stringformat:'s' %}
-    <section class="ad-card" id="app-{{ a.pk }}" aria-labelledby="app-h-{{ a.pk }}">
-      <div class="ad-head">
-        <h2 id="app-h-{{ a.pk }}">{{ a.name }} <span class="ad-tag">{{ a.get_platform_display }}</span></h2>
-        <div class="ad-links">
+    <section class="stx-card" id="app-{{ a.pk }}" aria-labelledby="app-h-{{ a.pk }}">
+      <div class="stx-head">
+        <h2 id="app-h-{{ a.pk }}">{{ a.name }} <span class="stx-tag">{{ a.get_platform_display }}</span></h2>
+        <div class="stx-links">
           {% if a.download_url %}<a href="{{ a.download_url }}" target="_blank" rel="noopener">Download link</a>{% endif %}
           {% if a.website %}<a href="{{ a.website }}" target="_blank" rel="noopener">Website</a>{% endif %}
           {% if a.github_repo %}<a href="https://github.com/{{ a.github_repo }}/releases" target="_blank" rel="noopener">Releases on GitHub</a>{% endif %}
@@ -196,24 +196,24 @@ html:not(.ad-js) .ad-panel-h{position:static;margin:24px 0 12px;font-size:20px;c
         </div>
       </div>
 
-      {% if s.error %}<p class="ad-warn" role="status">{{ s.error }}{% if s.tracking_since %} Showing the last saved numbers.{% endif %}</p>{% endif %}
+      {% if s.error %}<p class="stx-warn" role="status">{{ s.error }}{% if s.tracking_since %} Showing the last saved numbers.{% endif %}</p>{% endif %}
 
       {% if u %}
-      <div class="ad-tabs" role="tablist" aria-label="{{ a.name }}: channels" data-tabs="{{ pks }}">
+      <div class="stx-tabs" role="tablist" aria-label="{{ a.name }}: channels" data-tabs="{{ pks }}">
         {% for tb in u.tabs %}<button type="button" role="tab" id="tab-{{ tb.key }}-{{ pks }}" aria-controls="panel-{{ tb.key }}-{{ pks }}" data-key="{{ tb.key }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"{% if not forloop.first %} tabindex="-1"{% endif %}>{{ tb.label }}</button>{% endfor %}
       </div>
       {% for tb in u.tabs %}
-      <div class="ad-panel" role="tabpanel" id="panel-{{ tb.key }}-{{ pks }}" aria-labelledby="tab-{{ tb.key }}-{{ pks }}" tabindex="0" data-key="{{ tb.key }}">
-        <h3 class="ad-panel-h">{{ tb.label }}</h3>
+      <div class="stx-panel" role="tabpanel" id="panel-{{ tb.key }}-{{ pks }}" aria-labelledby="tab-{{ tb.key }}-{{ pks }}" tabindex="0" data-key="{{ tb.key }}">
+        <h3 class="stx-panel-h">{{ tb.label }}</h3>
         {% include '_partials/ad_tab.html' with t=tb %}
       </div>
       {% endfor %}
       {% else %}
       {% include '_partials/ad_downloads.html' %}
-      {% if s.usage_error %}<p class="ad-warn" role="status" style="margin-top:20px">{{ s.usage_error }}</p>{% endif %}
+      {% if s.usage_error %}<p class="stx-warn" role="status" style="margin-top:20px">{{ s.usage_error }}</p>{% endif %}
       {% endif %}
 
-      <details class="ad-more ad-defs">
+      <details class="stx-more stx-defs">
         <summary>How these are counted</summary>
         <dl>
           <dt>Downloads</dt><dd>GitHub's count for each release file{% if a.asset_match %} ending in “{{ a.asset_match }}”{% endif %}, from any link to the file. Refreshed every 15 minutes; the total is saved once a day for the daily figures.</dd>
@@ -229,47 +229,47 @@ html:not(.ad-js) .ad-panel-h{position:static;margin:24px 0 12px;font-size:20px;c
     </section>
     {% endwith %}
     {% empty %}
-    <div class="ad-card ad-empty">No solutions yet. Add one below.</div>
+    <div class="stx-card stx-empty">No solutions yet. Add one below.</div>
     {% endfor %}
 
-    <section class="ad-card" id="manage" aria-labelledby="manage-h">
-      <div class="ad-head"><h2 id="manage-h">Solutions</h2></div>
+    <section class="stx-card" id="manage" aria-labelledby="manage-h">
+      <div class="stx-head"><h2 id="manage-h">Solutions</h2></div>
       {% if apps %}
-      <ul class="ad-list">
+      <ul class="stx-list">
         {% for a in apps %}
         <li>
           <details>
-            <summary><b>{{ a.name }}</b> <span class="ad-tag">{{ a.get_platform_display }}</span>{% if not a.is_active %}<span class="ad-off">Hidden</span>{% endif %}<span style="color:var(--muted);font-size:14px;">{{ a.github_repo|default:"No GitHub repository" }}</span><span class="ad-edit">Edit</span></summary>
-            <form class="ad-form" method="post" action="{% url 'app_update' a.pk %}">
+            <summary><b>{{ a.name }}</b> <span class="stx-tag">{{ a.get_platform_display }}</span>{% if not a.is_active %}<span class="stx-off">Hidden</span>{% endif %}<span style="color:var(--muted);font-size:14px;">{{ a.github_repo|default:"No GitHub repository" }}</span><span class="stx-edit">Edit</span></summary>
+            <form class="stx-form" method="post" action="{% url 'app_update' a.pk %}">
               {% csrf_token %}
               {% include '_partials/app_fields.html' with a=a %}
-              <div class="full ad-acts">
-                <label class="ad-check"><input type="checkbox" name="is_active" {% if a.is_active %}checked{% endif %}> Show on this page</label>
+              <div class="full stx-acts">
+                <label class="stx-check"><input type="checkbox" name="is_active" {% if a.is_active %}checked{% endif %}> Show on this page</label>
                 <button type="submit" class="dir-btn dir-btn--solid">Save</button>
               </div>
             </form>
-            <form class="ad-del" method="post" action="{% url 'app_delete' a.pk %}" onsubmit="return confirm('Remove {{ a.name|escapejs }} and its download history?');">
+            <form class="stx-del" method="post" action="{% url 'app_delete' a.pk %}" onsubmit="return confirm('Remove {{ a.name|escapejs }} and its download history?');">
               {% csrf_token %}
-              <button type="submit" class="dir-btn ad-btn-danger">Remove app</button>
+              <button type="submit" class="dir-btn stx-btn-danger">Remove app</button>
             </form>
           </details>
         </li>
         {% endfor %}
       </ul>
       {% endif %}
-      <h3 class="ad-sec">Add a solution</h3>
-      <form class="ad-form" method="post" action="{% url 'app_add' %}">
+      <h3 class="stx-sec">Add a solution</h3>
+      <form class="stx-form" method="post" action="{% url 'app_add' %}">
         {% csrf_token %}
         {% include '_partials/app_fields.html' with a=None %}
-        <div class="full ad-acts"><button type="submit" class="dir-btn dir-btn--solid">Add solution</button></div>
+        <div class="full stx-acts"><button type="submit" class="dir-btn dir-btn--solid">Add solution</button></div>
       </form>
-      <p class="ad-note">The usage feed is optional. Put the token in this server's settings under the name you enter (never in this form), and the same value as <code>STATS_API_TOKEN</code> on the app's server.</p>
+      <p class="stx-note">The usage feed is optional. Put the token in this server's settings under the name you enter (never in this form), and the same value as <code>STATS_API_TOKEN</code> on the app's server.</p>
     </section>
   </div>
 </div>
 <script>
 (function () {
-  document.documentElement.classList.add('ad-js');
+  document.documentElement.classList.add('stx-js');
   var KEYS = ['overview', 'ussd', 'mobile', 'web'];
   var wanted = (location.hash.match(/tab=(\w+)/) || [])[1];
   document.querySelectorAll('[data-tabs]').forEach(function (list) {
@@ -282,7 +282,7 @@ html:not(.ad-js) .ad-panel-h{position:static;margin:24px 0 12px;font-size:20px;c
       if (focus) tab.focus();
       var key = tab.getAttribute('data-key');
       history.replaceState(null, '', '#tab=' + key);
-      document.querySelectorAll('.ad-range a, .ad-solutions a').forEach(function (a) { a.hash = 'tab=' + key; });
+      document.querySelectorAll('.stx-range a, .stx-solutions a').forEach(function (a) { a.hash = 'tab=' + key; });
     }
     tabs.forEach(function (t, i) {
       t.addEventListener('click', function () { select(t); });
