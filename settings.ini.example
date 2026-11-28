@@ -4,6 +4,8 @@ SECRET_KEY=your-secret-key-here
 
 ; Anthropic Claude API key - get yours at https://console.anthropic.com
 ANTHROPIC_API_KEY=
+GITHUB_TOKEN=
+PHONEBOOK_STATS_TOKEN=
 
 ; Email config (Gmail example - use an App Password)
 EMAIL_HOST=smtp.gmail.com

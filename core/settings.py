@@ -392,6 +392,8 @@ _GOOGLE_CLIENT_ID = config('GOOGLE_CLIENT_ID', default='')
 _GOOGLE_CLIENT_SECRET = config('GOOGLE_CLIENT_SECRET', default='')
 
 ANTHROPIC_API_KEY = config('ANTHROPIC_API_KEY', default='')
+# Optional: a GitHub token raises the API limit for the admin App downloads page (60 → 5,000 requests an hour).
+GITHUB_TOKEN = config('GITHUB_TOKEN', default='')
 PEXELS_API_KEY    = config('PEXELS_API_KEY',    default='')
 
 # Zoom Server-to-Server OAuth

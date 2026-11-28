@@ -1,0 +1,112 @@
+{# One channel tab. t: a tab from _usage_summary(); s: the app's stats; pks: the app's pk as text #}
+<div class="ad-tiles">
+  {% for x in t.tiles %}
+  <div class="ad-tile{% if x.hero %} ad-tile--hero{% endif %}"><small>{{ x.label }}</small><b>{{ x.value }}</b>
+    <span>{% if x.change %}{% include '_partials/ad_change.html' with c=x.change %}{% if x.sub %} · {{ x.sub }}{% endif %}{% else %}{{ x.sub }}{% endif %}</span></div>
+  {% endfor %}
+</div>
+
+{% if t.downloads %}<div class="ad-block">{% include '_partials/ad_downloads.html' %}</div>{% endif %}
+
+{% if t.scorecard %}
+<div class="ad-block">
+  <h3 class="ad-h3">Channels side by side</h3>
+  <div class="ad-scroll">
+    <table class="ad-table">
+      <thead><tr><th scope="col">Channel</th><th scope="col" class="n">People, 30 days</th><th scope="col" class="n">Today</th><th scope="col" class="n">Stickiness</th><th scope="col" class="n">Day-7 retention</th><th scope="col" class="n">New accounts, {{ range }} days</th></tr></thead>
+      <tbody>{% for r in t.scorecard %}<tr><td><b style="color:var(--ink)">{{ r.name }}</b></td><td class="n"><b>{{ r.mau }}</b></td><td class="n">{{ r.dau }}</td><td class="n">{{ r.stick }}</td><td class="n">{{ r.d7 }}</td><td class="n">{{ r.signups }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <p class="ad-note">USSD can't create accounts; people sign up in the app or on the website and then dial.</p>
+</div>
+<div class="ad-block">
+  <h3 class="ad-h3">People by channel, last 30 days</h3>
+  {% if t.mix_total %}
+  <div class="ad-mix" role="img" aria-label="{% for m in t.mix %}{{ m.label }} {{ m.n }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+    {% for m in t.mix %}{% if m.n %}<i style="width:{{ m.pct }}%;background:{{ m.colour }}" title="{{ m.label }}: {{ m.n }}"></i>{% endif %}{% endfor %}
+  </div>
+  <ul class="ad-mix-legend">
+    {% for m in t.mix %}<li><span class="sw" style="background:{{ m.colour }}" aria-hidden="true"></span>{{ m.label }} <b>{{ m.n }}</b> <span style="color:var(--muted)">({{ m.pct|floatformat:0 }}%)</span></li>{% endfor %}
+  </ul>
+  <p class="ad-note">One person can use more than one channel, so these add up to more than the people total.</p>
+  {% else %}<p class="ad-note">No activity in the last 30 days.</p>{% endif %}
+</div>
+{% endif %}
+
+{% if t.funnel %}
+<div class="ad-block">
+  <h3 class="ad-h3">Funnel, last {{ range }} days</h3>
+  <p class="ad-sub">Steps are counted separately, so a later step can be larger than an earlier one; a rate shows only where it can be a share of the step above.</p>
+  <ol class="ad-funnel">
+    {% for f in t.funnel %}
+    <li>
+      <div class="lbl"><b>{{ f.label }}</b>{% if f.note %}<span>{{ f.note }}</span>{% endif %}</div>
+      <div class="bar" aria-hidden="true"><i style="width:{{ f.pct }}%"></i></div>
+      <div class="val"><b>{% if f.n is not None %}{{ f.n }}{% else %}–{% endif %}</b>{% if f.conv is not None and not forloop.first %}<span>{{ f.conv }}% of above</span>{% endif %}</div>
+    </li>
+    {% endfor %}
+  </ol>
+</div>
+{% endif %}
+
+<div class="ad-block">
+  <h3 class="ad-h3">Day by day, last {{ range }} days</h3>
+  <div class="ad-trio ad-small">
+    {% for c in t.charts %}
+    {% with n=forloop.counter|stringformat:'s' %}
+    <div>
+      <h4 id="{{ t.key }}-c{{ n }}-{{ pks }}">{{ c.title }}</h4>
+      {% include '_partials/ad_bars.html' with chart=c hid=t.key|add:'-c'|add:n|add:'-'|add:pks unit=c.unit unit_pl=c.unit_pl %}
+    </div>
+    {% endwith %}
+    {% endfor %}
+  </div>
+</div>
+
+{% if t.hours %}
+<div class="ad-block">
+  <h3 class="ad-h3" id="hours-{{ pks }}">{{ t.hours.title }}</h3>
+  <p class="ad-sub">When people dial, for planning maintenance and capacity. Last {{ range }} days.</p>
+  <div class="ad-chart" style="--bars:24">
+    <div class="ad-y" aria-hidden="true"><span>{{ t.hours.top }}</span><span>0</span></div>
+    <div class="ad-plot">
+      <ol class="ad-bars" aria-labelledby="hours-{{ pks }}">
+        {% for p in t.hours.points %}
+        <li class="ad-bar{% if p.n == 0 %} zero{% endif %}" tabindex="0" aria-label="{{ p.h }}:00 to {{ p.h }}:59: {{ p.n }} session{{ p.n|pluralize }}">
+          <i style="height:{{ p.pct }}%"></i>
+          <span class="ad-tip" aria-hidden="true">{{ p.h|stringformat:"02d" }}:00–{{ p.h|stringformat:"02d" }}:59<b>{{ p.n }} session{{ p.n|pluralize }}</b></span>
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+    <div class="ad-x" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+  </div>
+</div>
+{% endif %}
+
+<div class="ad-block ad-tables">
+  {% for tb in t.tables %}
+  <div>
+    <h3 class="ad-h4">{{ tb.title }}</h3>
+    {% if tb.rows %}
+    <div class="ad-scroll"><table class="ad-table">
+      <thead><tr><th scope="col">{{ tb.name_col }}</th><th scope="col" class="n">{{ tb.col }}</th></tr></thead>
+      <tbody>{% for r in tb.rows %}<tr><td>{{ r.name }}{% if r.badge %} <span class="ad-tag">{{ r.badge }}</span>{% endif %}</td><td class="n"><b>{{ r.n }}</b> <span class="ad-share" aria-hidden="true"><i style="width:{{ r.pct }}%"></i></span> {{ r.pct }}%</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="ad-note">Nothing recorded in this period.</p>{% endif %}
+    {% if tb.note %}<p class="ad-note">{{ tb.note }}</p>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<div class="ad-block">
+  <h3 class="ad-h3">Retention</h3>
+  <div class="ad-tiles three" style="margin-bottom:6px">
+    {% for r in t.retention %}
+    <div class="ad-tile"><small>{{ r.label }}</small><b>{% if r.pct is not None %}{{ r.pct }}%{% else %}–{% endif %}</b>
+      <span>{% if r.eligible %}{{ r.retained }} of {{ r.eligible }} came back{% else %}No one old enough to measure{% endif %}</span>
+      {% if r.eligible and r.low_n %}<span class="ad-low">Few people: read with care</span>{% endif %}</div>
+    {% endfor %}
+  </div>
+  <p class="ad-note">{{ t.retention_note }}</p>
+</div>

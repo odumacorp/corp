@@ -1041,6 +1041,43 @@ class Partner(models.Model):
         return {'id': self.pk, 'name': self.name, 'logo': self.logo_url, 'url': self.website}
 
 
+
+class LinkedApp(models.Model):
+    """An app built by Oduma Corp (e.g. Remote Phonebook). /admin-panel/apps/ shows its download numbers, read from the
+    GitHub releases its installers are published on."""
+    PLATFORMS = [('android', 'Android'), ('ios', 'iPhone'), ('desktop', 'Desktop'), ('web', 'Web'), ('other', 'Other')]
+    name         = models.CharField(max_length=120)
+    platform     = models.CharField(max_length=20, choices=PLATFORMS, default='android')
+    website      = models.URLField(max_length=300, blank=True, default='')
+    download_url = models.URLField(max_length=300, blank=True, default='', help_text='The public download link people use.')
+    github_repo  = models.CharField(max_length=140, blank=True, default='', help_text='owner/repo whose releases hold the installers.')
+    asset_match  = models.CharField(max_length=40, blank=True, default='.apk', help_text='Count only release files whose name ends with this (blank: every file).')
+    stats_url    = models.URLField(max_length=300, blank=True, default='', help_text="The app's usage feed, e.g. https://phone-book.odumacorp.com/api/stats/app")
+    stats_token_env = models.CharField(max_length=60, blank=True, default='', help_text='Name of the environment variable holding the feed token (never the token itself).')
+    position     = models.PositiveIntegerField(default=0)
+    is_active    = models.BooleanField(default=True)
+    created_at   = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['position', 'name']
+
+    def __str__(self):
+        return self.name
+
+
+class AppDownloadSnapshot(models.Model):
+    """The app's all-time download total as seen on one day. GitHub only reports totals, so daily snapshots give the
+    downloads per day."""
+    app         = models.ForeignKey(LinkedApp, on_delete=models.CASCADE, related_name='snapshots')
+    day         = models.DateField()
+    total       = models.PositiveIntegerField()
+    recorded_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['day']
+        unique_together = [('app', 'day')]
+
+
 ###pagination
 
 

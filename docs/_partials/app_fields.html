@@ -1,0 +1,12 @@
+{% with p=a.pk|default:'new' %}
+<div><label for="af-name-{{ p }}">App name</label><input type="text" id="af-name-{{ p }}" name="name" maxlength="120" required value="{{ a.name|default:'' }}" placeholder="Remote Phonebook"></div>
+<div><label for="af-platform-{{ p }}">Platform</label>
+  <select id="af-platform-{{ p }}" name="platform">{% for k, v in platforms %}<option value="{{ k }}"{% if a and a.platform == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+<div><label for="af-pos-{{ p }}">Order <span>(lower shows first)</span></label><input type="number" id="af-pos-{{ p }}" name="position" min="0" value="{% if a %}{{ a.position }}{% else %}{{ next_position }}{% endif %}"></div>
+<div><label for="af-repo-{{ p }}">GitHub repository <span>(owner/repo)</span></label><input type="text" id="af-repo-{{ p }}" name="github_repo" maxlength="140" value="{{ a.github_repo|default:'' }}" placeholder="odumacorp/phone-book" spellcheck="false"></div>
+<div><label for="af-match-{{ p }}">Count files ending in <span>(blank: all)</span></label><input type="text" id="af-match-{{ p }}" name="asset_match" maxlength="40" value="{% if a %}{{ a.asset_match }}{% else %}.apk{% endif %}" spellcheck="false"></div>
+<div><label for="af-dl-{{ p }}">Download link <span>(optional)</span></label><input type="url" id="af-dl-{{ p }}" name="download_url" maxlength="300" value="{{ a.download_url|default:'' }}" placeholder="https://"></div>
+<div><label for="af-feed-{{ p }}">Usage feed <span>(optional)</span></label><input type="url" id="af-feed-{{ p }}" name="stats_url" maxlength="300" value="{{ a.stats_url|default:'' }}" placeholder="https://…/api/stats/app"></div>
+<div><label for="af-env-{{ p }}">Feed token setting <span>(name only)</span></label><input type="text" id="af-env-{{ p }}" name="stats_token_env" maxlength="60" value="{{ a.stats_token_env|default:'' }}" placeholder="PHONEBOOK_STATS_TOKEN" spellcheck="false" autocapitalize="characters"></div>
+<div class="full"><label for="af-web-{{ p }}">Website <span>(optional)</span></label><input type="url" id="af-web-{{ p }}" name="website" maxlength="300" value="{{ a.website|default:'' }}" placeholder="https://"></div>
+{% endwith %}

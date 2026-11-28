@@ -1,0 +1,36 @@
+{# GitHub downloads for one app: tiles, a bar per day and the releases. s: _app_download_stats(); pks: the app's pk as text #}
+<h3 class="ad-h3">Downloads</h3>
+<div class="ad-tiles">
+  <div class="ad-tile ad-tile--hero"><small>All-time downloads</small><b>{% if s.total is not None %}{{ s.total }}{% elif s.total_saved is not None %}{{ s.total_saved }}{% else %}–{% endif %}</b><span>{{ s.releases|length }} release file{{ s.releases|length|pluralize }}</span></div>
+  <div class="ad-tile"><small>Downloads, last {{ range }} days</small><b>{% if s.in_range is not None %}{{ s.in_range }}{% else %}–{% endif %}</b>
+    <span>{% if s.in_range is None %}{% if s.tracking_since %}Counting since {{ s.tracking_since|date:"j M" }}{% else %}Not counted yet{% endif %}{% else %}{% include '_partials/ad_change.html' with c=s.range_change %}{% endif %}</span></div>
+  <div class="ad-tile"><small>Average per day</small><b>{% if s.pace is not None %}{{ s.pace }}{% else %}–{% endif %}</b><span>{% if s.pace is not None %}Over the last 30 days{% else %}Needs 30 days of counts{% endif %}</span></div>
+  <div class="ad-tile"><small>Latest release</small>{% if s.latest %}<b>{{ s.latest.downloads }}</b><span>{{ s.latest.tag }}{% if s.latest.published %} · {{ s.latest.published|date:"j M Y" }}{% endif %}</span>{% else %}<b>–</b><span>No releases yet</span>{% endif %}</div>
+</div>
+{% if s.chart %}
+<h4 class="ad-sec" id="dl-h-{{ pks }}">Downloads per day, last {{ range }} days</h4>
+{% include '_partials/ad_bars.html' with chart=s.chart hid='dl-h-'|add:pks unit='download' unit_pl='downloads' %}
+<p class="ad-note">GitHub keeps only all-time totals, so the total is saved once a day (from homepage visits or this page). A bar after missed days holds every download since the last count. Counting since {{ s.tracking_since|date:"j M Y" }}.</p>
+{% endif %}
+{% if s.releases %}
+<h4 class="ad-sec" style="margin-top:18px">Releases</h4>
+<div class="ad-scroll">
+  <table class="ad-table">
+    <thead><tr><th scope="col">Release</th><th scope="col">Published</th><th scope="col">File</th><th scope="col" class="n">Size</th><th scope="col" class="n">Per day</th><th scope="col" class="n">Downloads</th></tr></thead>
+    <tbody>
+      {% for r in s.releases %}
+      <tr>
+        <td><b style="color:var(--ink)">{{ r.title }}</b>{% if r.prerelease %}<span class="ad-pre">Pre-release</span>{% endif %}</td>
+        <td>{{ r.published|date:"j M Y"|default:"–" }}{% if r.age_days %} <span style="color:var(--muted)">· {{ r.age_days }} day{{ r.age_days|pluralize }}</span>{% endif %}</td>
+        <td>{% if r.url %}<a href="{{ r.url }}">{{ r.file }}</a>{% else %}{{ r.file }}{% endif %}</td>
+        <td class="n">{{ r.size_mb }} MB</td>
+        <td class="n">{{ r.per_day|default:"–" }}</td>
+        <td class="n"><b>{{ r.downloads }}</b> <span class="ad-share" aria-hidden="true"><i style="width:{{ r.share }}%"></i></span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% elif not s.error %}
+<p class="ad-note">No release files{% if s.app.asset_match %} ending in “{{ s.app.asset_match }}”{% endif %} on GitHub yet.</p>
+{% endif %}

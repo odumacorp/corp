@@ -8332,6 +8332,7 @@ def public_stats(request):
     Also doubles as the wake-up ping that spins the app up from Render's free-tier sleep."""
     from django.utils.text import Truncator
     from .models import Project, CustomUser, Partner
+    _snapshot_downloads_once_a_day()  # homepage visits keep the app-download history daily (admin: App downloads)
     featured = homepage_projects()
     projects = []
     for p in featured:
@@ -9670,3 +9671,594 @@ def gallery_delete(request, pk):
     item.delete()
     messages.success(request, 'Removed from the gallery.')
     return _gallery_back(request)
+
+
+# ── App downloads (admin) ──────────────────────────────────────────────────────
+# /admin-panel/apps/: download numbers for apps built by Oduma Corp (LinkedApp). Installers are published as GitHub
+# release files, and GitHub counts every download of each file. It only keeps all-time totals, so each visit to the
+# page stores today's total (AppDownloadSnapshot) and the per-day chart is the difference between snapshots.
+
+def _github_releases(repo):
+    """The repo's releases from the GitHub API, cached for 15 minutes. Returns (releases, error)."""
+    import json as _json
+    import urllib.request as _ur
+    from django.conf import settings as _s
+    from django.core.cache import cache
+    key = 'gh-releases:' + repo
+    hit = cache.get(key)
+    if hit is not None:
+        return hit
+    headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'odumacorp-admin', 'X-GitHub-Api-Version': '2022-11-28'}
+    token = getattr(_s, 'GITHUB_TOKEN', '')
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+    releases, page = [], 1
+    try:
+        while page <= 5:
+            req = _ur.Request(f'https://api.github.com/repos/{repo}/releases?per_page=100&page={page}', headers=headers)
+            with _ur.urlopen(req, timeout=10) as r:
+                batch = _json.loads(r.read().decode())
+            releases += batch
+            if len(batch) < 100:
+                break
+            page += 1
+        result = (releases, '')
+        cache.set(key, result, 15 * 60)
+    except Exception as e:
+        code = getattr(e, 'code', None)
+        msg = {404: 'GitHub could not find this repository (is it private?).',
+               403: 'GitHub is limiting requests right now. Try again in a few minutes.'}.get(code, 'Could not reach GitHub.')
+        result = (None, msg)
+        cache.set(key, result, 2 * 60)
+    return result
+
+
+APP_RANGES = (7, 30, 90)
+CHANNEL_COLOURS = (('ussd', 'USSD', '#004AAD'), ('android', 'Android', '#f47230'), ('ios', 'iPhone', '#00b894'),
+                   ('web', 'Web', '#f2a600'))  # validated (dataviz validator): CVD-safe; labels carry the values
+
+
+def _release_rows(app, releases):
+    """The release files that count as installers (asset_match), newest release first."""
+    import datetime as _dt
+    from django.utils.dateparse import parse_datetime
+    from django.utils import timezone as _tz
+    rows, suffix, now = [], (app.asset_match or '').lower(), _tz.now()
+    for rel in releases:
+        if rel.get('draft'):
+            continue
+        published = parse_datetime(rel['published_at']) if rel.get('published_at') else None
+        age = max(1, (now - published).days + 1) if published else None
+        for a in rel.get('assets', []):
+            if suffix and not a.get('name', '').lower().endswith(suffix):
+                continue
+            n = a.get('download_count', 0)
+            rows.append({
+                'tag': rel.get('tag_name', ''), 'title': rel.get('name') or rel.get('tag_name', ''), 'published': published,
+                'prerelease': rel.get('prerelease'), 'file': a.get('name', ''), 'downloads': n,
+                'size_mb': round((a.get('size') or 0) / 1048576, 1), 'url': a.get('browser_download_url', ''),
+                'age_days': age, 'per_day': round(n / age, 1) if age else None,
+            })
+    total = sum(r['downloads'] for r in rows) or 0
+    for r in rows:
+        r['share'] = round(100 * r['downloads'] / total) if total else 0
+    return rows
+
+
+def _record_snapshot(app, today):
+    """Save today's all-time download total. Returns (rows, error)."""
+    from .models import AppDownloadSnapshot
+    releases, err = _github_releases(app.github_repo)
+    if releases is None:
+        return None, err
+    rows = _release_rows(app, releases)
+    AppDownloadSnapshot.objects.update_or_create(app=app, day=today, defaults={'total': sum(r['downloads'] for r in rows)})
+    return rows, ''
+
+
+def snapshot_all_apps():
+    """Record today's totals for every active app with a GitHub repository (also: manage.py snapshot_app_downloads)."""
+    from django.utils import timezone as _tz
+    from .models import LinkedApp
+    today = _tz.localdate()
+    return {a.name: _record_snapshot(a, today)[1] or 'ok'
+            for a in LinkedApp.objects.filter(is_active=True).exclude(github_repo='')}
+
+
+def _snapshot_downloads_once_a_day():
+    """Called by the homepage's stats request: at most once a day per worker, record the totals in the background so
+    the history has no gaps even when nobody opens the admin page."""
+    import threading
+    from django.core.cache import cache
+    from django.utils import timezone as _tz
+    if not cache.add('app-dl-snap:' + _tz.localdate().isoformat(), 1, 26 * 3600):
+        return
+
+    def run():
+        from django.db import connection
+        try:
+            snapshot_all_apps()
+        except Exception:
+            pass
+        finally:
+            connection.close()
+    threading.Thread(target=run, daemon=True).start()
+
+
+def _bars(points, tip_unit):
+    """Bar-chart data: [{'day','n','tip'}] → adds pct (of the tallest) and keeps 'None' as not counted."""
+    top = max([p['n'] for p in points if p['n']] or [0])
+    for p in points:
+        p['pct'] = round(100 * p['n'] / top, 1) if top and p['n'] else 0
+        p.setdefault('unit', tip_unit)
+    return {'points': points, 'top': top, 'n': len(points)}
+
+
+def _change(now_v, before):
+    if now_v is None or before is None:
+        return None
+    if before == 0:
+        return {'pct': None, 'dir': 'up' if now_v > 0 else 'flat', 'before': before}
+    pct = round(100 * (now_v - before) / before)
+    return {'pct': abs(pct), 'dir': 'up' if pct > 0 else 'down' if pct < 0 else 'flat', 'before': before}
+
+
+def _app_download_stats(app, today, rng=30):
+    """Totals, releases and downloads per day for one LinkedApp, over the last `rng` days and the `rng` days before."""
+    import datetime as _dt
+    s = {'app': app, 'error': '', 'releases': [], 'total': None, 'latest': None, 'last7': None, 'last30': None,
+         'in_range': None, 'range_change': None, 'chart': None, 'tracking_since': None, 'total_saved': None,
+         'pace': None}
+    if not app.github_repo:
+        s['error'] = 'No GitHub repository set, so there are no download numbers yet.'
+        return s
+    rows, err = _record_snapshot(app, today)
+    if rows is None:
+        s['error'] = err
+    else:
+        s['releases'], s['total'] = rows, sum(r['downloads'] for r in rows)
+        s['latest'] = rows[0] if rows else None
+
+    snaps = list(app.snapshots.filter(day__lte=today).order_by('day'))
+    if not snaps:
+        return s
+    s['tracking_since'] = snaps[0].day
+    if s['total'] is None:  # GitHub unreachable: show the last saved total
+        s['total_saved'] = snaps[-1].total
+    now_total = s['total'] if s['total'] is not None else snaps[-1].total
+
+    def total_on(day):
+        base = [x for x in snaps if x.day <= day]
+        return base[-1].total if base else None
+
+    def since(days):
+        t = total_on(today - _dt.timedelta(days=days))
+        return now_total - t if t is not None else None
+    s['last7'], s['last30'], s['in_range'] = since(7), since(30), since(rng)
+    a, b = total_on(today - _dt.timedelta(days=rng)), total_on(today - _dt.timedelta(days=2 * rng))
+    s['range_change'] = _change(s['in_range'], a - b if a is not None and b is not None else None)
+    if s['last30'] is not None:
+        s['pace'] = round(s['last30'] / 30, 1)
+
+    # One bar per day: downloads since the snapshot before (a gap of several days lands on one bar)
+    by_day = {x.day: x.total for x in snaps}
+    start = today - _dt.timedelta(days=rng - 1)
+    prev = None
+    for x in snaps:
+        if x.day < start:
+            prev = (x.day, x.total)
+    points = []
+    for i in range(rng):
+        d = start + _dt.timedelta(days=i)
+        if d in by_day:
+            n = max(0, by_day[d] - prev[1]) if prev else None
+            gap = prev and (d - prev[0]).days > 1
+            points.append({'day': d, 'n': n, 'note': f'since {prev[0]:%-d %b}' if gap else ('' if n is not None else 'First count')})
+            prev = (d, by_day[d])
+        else:
+            points.append({'day': d, 'n': None, 'note': 'Not counted that day'})
+    s['chart'] = _bars(points, 'download')
+    return s
+
+
+def _app_usage(app, days, focus=None):
+    """The app's own usage feed (e.g. phone-book's /api/stats/app). Returns (data, error); cached for 10 minutes."""
+    import json as _json
+    import urllib.request as _ur
+    from decouple import config as _config
+    from django.core.cache import cache
+    if not app.stats_url:
+        return None, ''
+    token = _config(app.stats_token_env, default='') if app.stats_token_env else ''
+    if not token:
+        return None, (f'Usage figures are off: set {app.stats_token_env} on this server (the same value as '
+                      f"STATS_API_TOKEN on the app's server).") if app.stats_token_env else 'Usage figures need a token.'
+    focus = focus or days
+    key = f'app-usage:{app.pk}:{days}:{focus}'
+    hit = cache.get(key)
+    if hit is not None:
+        return hit
+    try:
+        req = _ur.Request(f'{app.stats_url}?days={days}&focus={focus}', headers={'Authorization': 'Bearer ' + token,
+                                                                    'User-Agent': 'odumacorp-admin'})
+        with _ur.urlopen(req, timeout=25) as r:
+            result = (_json.loads(r.read().decode()), '')
+        cache.set(key, result, 10 * 60)
+    except Exception as e:
+        code = getattr(e, 'code', None)
+        result = (None, {401: "The app's server refused the token: check that both tokens match.",
+                         404: "The app's server has no usage feed yet (STATS_API_TOKEN not set there?)."}.get(
+            code, "Couldn't reach the app's server (it may be waking up). Refresh in a minute."))
+        cache.set(key, result, 60)
+    return result
+
+
+DEVICE_NAMES = {'android': 'Android', 'iphone': 'iPhone', 'ios': 'iPhone', 'desktop': 'Computer', 'other': 'Other',
+                'web': 'Web', 'unknown': 'Not recorded'}
+CHANNEL_NAMES = {'ussd': 'USSD', 'android': 'Android app', 'ios': 'iPhone app', 'web': 'Website', 'unknown': 'Before tracking'}
+USSD_LOGIN_NAMES = {'ok': 'Logged in with PIN', 'resumed': 'Resumed (own phone, no PIN)', 'wrong_pin': 'Wrong PIN',
+                    'locked': 'Locked out (too many tries)'}
+USSD_FAILURE_NAMES = {'error': 'Server error', 'timeout': 'Too slow (network gave up)'}
+NETWORK_NAMES = {'63902': 'Safaricom', '63903': 'Airtel', '63907': 'Telkom', '63910': 'Faiba', '99999': 'Simulator'}
+
+
+def _funnel(steps):
+    """[(label, n, note)] → bars; a step's rate is shown only when it can be a share of the step right above."""
+    top = max([v for _l, v, _n in steps if v] or [0])
+    out, prev = [], None
+    for label, v, note in steps:
+        conv = round(100 * v / prev) if (v is not None and prev) else None
+        out.append({'label': label, 'n': v, 'note': note, 'pct': round(100 * v / top, 1) if top and v else 0,
+                    'conv': conv if conv is not None and conv <= 100 else None})  # >100%: not a subset, no rate
+        prev = v
+    return out
+
+
+def _usage_summary(data, rng, dl):
+    """The page's four tabs (Overview, USSD, Mobile app, Website) from the usage feed, for the last `rng` days compared
+    with the `rng` days before. dl: the GitHub download figures (they belong to the Mobile app tab)."""
+    import datetime as _dt
+    import re
+
+    def split(daily):
+        return daily[-rng:], (daily[-2 * rng:-rng] if len(daily) >= 2 * rng else [])
+
+    def pair(daily, k):
+        cur, prev = split(daily)
+        v = sum(r.get(k, 0) for r in cur)
+        return v, (_change(v, sum(r.get(k, 0) for r in prev)) if prev else None)
+
+    def pct(a, b):
+        return round(100 * a / b) if b else None
+
+    def fmt_pct(v):
+        return '–' if v is None else f'{v}%'
+
+    def tile(label, value, sub='', change=None, hero=False):
+        return {'label': label, 'value': '–' if value is None else value, 'sub': sub, 'change': change, 'hero': hero}
+
+    def table(title, col, rows, key, names=None, note='', limit=10):
+        t = sum(r['n'] for r in rows) or 0
+        return {'title': title, 'col': col, 'note': note,
+                'name_col': {'channel': 'Channel', 'network': 'Network', 'reason': 'Outcome', 'kind': 'Kind',
+                             'version': 'Version', 'platform': 'Platform', 'source': 'Source', 'device': 'Device',
+                             'path': 'Page'}.get(key, 'Name'),
+                'rows': [{'name': (names or {}).get(str(r[key]), r[key]), 'n': r['n'], 'pct': pct(r['n'], t) or 0,
+                          'badge': r.get('badge', '')} for r in rows[:limit]]}
+
+    def chart(title, daily, k, unit, unit_pl, sub=None):
+        cur, _prev = split(daily)
+        pts = [{'day': _dt.date.fromisoformat(r['day']), 'n': (r.get(k) or {}).get(sub, 0) if sub else r.get(k, 0),
+                'note': ''} for r in cur]
+        return {'title': title, 'unit': unit, 'unit_pl': unit_pl, **_bars(pts, unit)}
+
+    def retention(r):
+        out = []
+        for k, label in (('d1', 'Day 1'), ('d7', 'Day 7'), ('d30', 'Day 30')):
+            x = (r or {}).get(k) or {}
+            e, kept = x.get('eligible', 0), x.get('retained', 0)
+            out.append({'label': label, 'eligible': e, 'retained': kept, 'pct': pct(kept, e), 'low_n': e < 20})
+        return out
+
+    def active_tile(act, label='Active people'):
+        return tile(label, act.get('mau', 0), f"{act.get('dau', 0)} today · {act.get('wau', 0)} this week · 30 days")
+
+    def stick(act):
+        return fmt_pct(pct(act.get('dau', 0), act.get('mau', 0)))
+
+    # ── Overview ──
+    act, totals = data.get('active') or {}, data.get('totals') or {}
+    signups, signups_chg = pair(data.get('daily', []), 'signups')
+    by_ch = (act.get('mau_by_channel') or {})
+    mix_total = sum(by_ch.values()) or 0
+    mix = [{'label': label, 'colour': col, 'n': by_ch.get(k, 0), 'pct': round(100 * by_ch.get(k, 0) / mix_total, 1) if mix_total else 0}
+           for k, label, col in CHANNEL_COLOURS]
+    u, m, w = data.get('ussd') or {}, data.get('mobile') or {}, data.get('web') or {}
+
+    def d7(r):
+        x = ((r or {}).get('d7') or {})
+        return fmt_pct(pct(x.get('retained', 0), x.get('eligible', 0)))
+    scorecard = []
+    for name, part, signup_keys in (('USSD', u, ()), ('Mobile app', m, ('android', 'ios')), ('Website', w, ('web',))):
+        a = part.get('active') or {}
+        scorecard.append({'name': name, 'mau': a.get('mau', 0), 'dau': a.get('dau', 0), 'stick': stick(a),
+                          'd7': d7(part.get('retention')),
+                          'signups': pair(part.get('daily', []), 'signups')[0] if signup_keys else '–'})
+    overview = {
+        'key': 'overview', 'label': 'Overview',
+        'tiles': [tile('Accounts', totals.get('users', 0), 'All time, test accounts left out', hero=True),
+                  tile(f'New accounts, last {rng} days', signups, change=signups_chg),
+                  active_tile(act), tile('Stickiness (daily ÷ monthly)', stick(act), 'Monthly users who come back each day')],
+        'mix': mix, 'mix_total': mix_total, 'scorecard': scorecard,
+        'tables': [table('New accounts by channel', 'Accounts', data.get('signups_by_channel') or [], 'channel', CHANNEL_NAMES,
+                         'Where the account was created. Accounts can only be created in the app or on the website.')],
+        'charts': [chart('Active people per day', data.get('daily', []), 'active', 'person', 'people'),
+                   chart('New accounts per day', data.get('daily', []), 'signups', 'account', 'accounts')],
+        'retention': retention(data.get('retention')),
+        'retention_note': 'People who signed up in the last 90 days: the share active again on any channel on or after that day.',
+    }
+
+    # ── USSD ──
+    ud = u.get('daily', [])
+    sessions, sessions_chg = pair(ud, 'sessions')
+    completed, _ = pair(ud, 'completed')
+    failures, failures_chg = pair(ud, 'failures')
+    logins_n, _ = pair(ud, 'logins')
+    login_failed, _ = pair(ud, 'login_failed')
+    secs = u.get('median_session_seconds')
+    hours = u.get('hours') or [0] * 24
+    htop = max(hours) or 0
+    ussd = {
+        'key': 'ussd', 'label': 'USSD',
+        'tiles': [active_tile(u.get('active') or {}, 'People using USSD'),
+                  tile(f'Sessions, last {rng} days', sessions, change=sessions_chg),
+                  tile('Reached a contact', fmt_pct(pct(completed, sessions)), f'{completed} of {sessions} sessions; the rest dropped off'),
+                  tile('Login success', fmt_pct(pct(logins_n - login_failed, logins_n)), f'{login_failed} failed of {logins_n} logins'),
+                  tile('Failed requests', failures, f'{fmt_pct(pct(failures, sessions + failures))} of requests', failures_chg),
+                  tile('Typical session', (f'{secs // 60}m {secs % 60:02d}s' if secs is not None else None), 'Median length'),
+                  tile('Stickiness', stick(u.get('active') or {}), 'Daily ÷ monthly USSD users')],
+        'charts': [chart('Sessions per day', ud, 'sessions', 'session', 'sessions'),
+                   chart('People using USSD per day', ud, 'active', 'person', 'people'),
+                   chart('Failed requests per day', ud, 'failures', 'failure', 'failures')],
+        'hours': {'title': 'Sessions by hour of day (Kenya time)', 'top': htop,
+                  'points': [{'h': h, 'n': n, 'pct': round(100 * n / htop, 1) if htop else 0} for h, n in enumerate(hours)]},
+        'tables': [table('Mobile networks', 'Sessions', u.get('networks') or [], 'network', NETWORK_NAMES,
+                         'Network codes from Africa’s Talking.'),
+                   table('Login outcomes', 'Logins', u.get('login_outcomes') or [], 'reason', USSD_LOGIN_NAMES),
+                   table('Failures by kind', 'Requests', u.get('failures_by_kind') or [], 'kind', USSD_FAILURE_NAMES,
+                         'Timeouts mean the reply took longer than the network waits (about 10 seconds).')],
+        'retention': retention(u.get('retention')),
+        'retention_note': 'People whose first USSD use was in the last 90 days: the share who dialled again on or after that day.',
+    }
+
+    # ── Mobile app ──
+    md = m.get('daily', [])
+    ma = m.get('active') or {}
+    taps, taps_chg = pair(md, 'download_clicks')
+    app_signups, app_signups_chg = pair(md, 'signups')
+    app_logins, app_logins_chg = pair(md, 'logins')
+
+    def version_key(v):
+        return [int(x) if x.isdigit() else 0 for x in re.split(r'[.\-+]', str(v.get('version', '')))]
+    versions = sorted([v for v in m.get('versions') or [] if v['version'] not in (None, 'unknown')], key=version_key, reverse=True)
+    if versions:
+        versions[0] = dict(versions[0], badge='Latest')
+    versions += [v for v in m.get('versions') or [] if v['version'] in (None, 'unknown')]
+    mobile = {
+        'key': 'mobile', 'label': 'Mobile app',
+        'downloads': True,  # the GitHub download tiles, chart and releases show in this tab
+        'tiles': [active_tile(ma, 'People using the app'),
+                  tile('Android · iPhone (30 days)', f"{ma.get('android_mau', 0)} · {ma.get('ios_mau', 0)}", 'People on each platform'),
+                  tile(f'Download link taps, last {rng} days', taps, change=taps_chg),
+                  tile(f'Accounts made in the app, last {rng} days', app_signups, change=app_signups_chg),
+                  tile(f'App logins, last {rng} days', app_logins, 'New sign-ins on a device', app_logins_chg),
+                  tile('Stickiness', stick(ma), 'Daily ÷ monthly app users')],
+        'funnel': _funnel([('Download link taps', taps, 'Taps on the app’s /android link'),
+                           ('APK downloads', dl.get('in_range'), 'Counted by GitHub (also direct links and shares)'),
+                           ('Accounts made in the app', app_signups, 'Android and iPhone'),
+                           ('People using the app (30 days)', ma.get('mau', 0), 'Opened their contacts in the app')]),
+        'charts': [chart('People using the app per day', md, 'active', 'person', 'people'),
+                   chart('Download link taps per day', md, 'download_clicks', 'tap', 'taps'),
+                   chart('App logins per day', md, 'logins', 'login', 'logins')],
+        'tables': [table('App versions in use', 'Devices', versions, 'version', {'unknown': 'Not reported (older app)'},
+                         'Signed-in devices seen in the last 30 days. Shows how fast people update.'),
+                   table('Signed-in devices', 'Devices', m.get('devices_signed_in') or [], 'platform', DEVICE_NAMES),
+                   table('Where download taps come from', 'Taps', m.get('clicks_by_source') or [], 'source', None,
+                         'The site the tap came from, or a ?ref= tag on the link (e.g. /android?ref=whatsapp).'),
+                   table('Devices that tapped', 'Taps', m.get('clicks_by_device') or [], 'device', DEVICE_NAMES,
+                         'Taps from iPhones and computers can’t install the Android app: demand elsewhere.')],
+        'retention': retention(m.get('retention')),
+        'retention_note': 'People whose first use of the app was in the last 90 days: the share who opened it again on or after that day.',
+    }
+
+    # ── Website ──
+    wd = w.get('daily', [])
+    wa = w.get('active') or {}
+    visits, visits_chg = pair(wd, 'visitors')
+    views, _ = pair(wd, 'views')
+    demo, demo_chg = pair(wd, 'demo')
+    opens, opens_chg = pair(wd, 'signup_opens')
+    web_signups, web_signups_chg = pair(wd, 'signups')
+    web_logins, _ = pair(wd, 'logins')
+    website = {
+        'key': 'web', 'label': 'Website',
+        'tiles': [tile(f'Visits, last {rng} days', visits, f'{views} page views; each visitor counted once a day', visits_chg, hero=True),
+                  tile('Demo page views', demo, 'phone-book.odumacorp.com/demo', demo_chg),
+                  tile('Sign-up page opens', opens, 'The web app’s sign-up screen', opens_chg),
+                  tile('Accounts made on the website', web_signups, f'{fmt_pct(pct(web_signups, visits))} of visits', web_signups_chg),
+                  active_tile(wa, 'People using the web app'),
+                  tile(f'Web app logins, last {rng} days', web_logins, 'New sign-ins in a browser')],
+        'funnel': _funnel([('Visits', visits, 'Each visitor counted once a day'),
+                           ('Sign-up page opens', opens, 'From “Get started” and similar links'),
+                           ('Accounts made on the website', web_signups, ''),
+                           ('People using the web app (30 days)', wa.get('mau', 0), 'Opened their contacts in a browser')]),
+        'charts': [chart('Visits per day', wd, 'visitors', 'visit', 'visits'),
+                   chart('Accounts made on the website per day', wd, 'signups', 'account', 'accounts'),
+                   chart('People using the web app per day', wd, 'active', 'person', 'people')],
+        'tables': [table('Pages', 'Views', w.get('pages') or [], 'path',
+                         {'/': 'Home page', '/demo': 'Demo page', '/app': 'Web app', '/app?start=register': 'Web app: sign-up'}),
+                   table('Where visitors come from', 'Views', w.get('sources') or [], 'source', None,
+                         'The referring site, or a ?ref= tag on the link. Visits between our own pages are left out.'),
+                   table('Devices', 'Views', w.get('devices') or [], 'device', DEVICE_NAMES)],
+        'retention': retention(w.get('retention')),
+        'retention_note': 'People whose first use of the web app was in the last 90 days: the share who used it again on or after that day.',
+    }
+    return {'generated_at': data.get('generated_at'), 'tabs': [overview, ussd, mobile, website]}
+
+
+@login_required
+def app_downloads(request):
+    """Admin page: downloads and usage for each linked app, plus adding and editing the list of apps."""
+    from django.utils import timezone as _tz
+    from .models import LinkedApp
+    if not _is_admin(request.user):
+        return HttpResponseForbidden('Only admins can see app downloads.')
+    try:
+        rng = int(request.GET.get('range', 30))
+    except ValueError:
+        rng = 30
+    rng = rng if rng in APP_RANGES else 30
+    today = _tz.localdate()
+    apps = list(LinkedApp.objects.all())
+    solutions = [a for a in apps if a.is_active]
+    # The admin picks one solution (?app=<id>); only its numbers are fetched. Default: the first in the list.
+    try:
+        wanted = int(request.GET.get('app') or 0)
+    except ValueError:
+        wanted = 0
+    selected = next((a for a in solutions if a.pk == wanted), solutions[0] if solutions else None)
+    stats = []
+    if selected:
+        s = _app_download_stats(selected, today, rng)
+        data, s['usage_error'] = _app_usage(selected, min(180, 2 * rng), rng)
+        s['usage'] = _usage_summary(data, rng, s) if data else None
+        stats.append(s)
+    return render(request, 'app_downloads.html', {
+        'stats': stats, 'apps': apps, 'solutions': solutions, 'selected': selected,
+        'platforms': LinkedApp.PLATFORMS, 'range': rng, 'ranges': APP_RANGES,
+        'next_position': (max((a.position for a in apps), default=0) + 1),
+    })
+
+
+@login_required
+def app_downloads_export(request, pk):
+    """CSV, one row per day for the last 180 days: downloads (from the daily totals) and the app's usage feed."""
+    import csv
+    import datetime as _dt
+    from django.http import HttpResponse
+    from django.utils import timezone as _tz
+    from .models import LinkedApp
+    if not _is_admin(request.user):
+        return HttpResponseForbidden('Only admins can export app statistics.')
+    app = get_object_or_404(LinkedApp, pk=pk)
+    today = _tz.localdate()
+    snaps = {x.day: x.total for x in app.snapshots.all()}
+    data, _err = _app_usage(app, 180)
+    data = data or {}
+
+    def by_day(rows):
+        return {r['day']: r for r in rows or []}
+    overall, ussd = by_day(data.get('daily')), by_day((data.get('ussd') or {}).get('daily'))
+    mobile, web = by_day((data.get('mobile') or {}).get('daily')), by_day((data.get('web') or {}).get('daily'))
+    cols = [(overall, 'signups', 'accounts_new'), (overall, 'active', 'active_people'),
+            (ussd, 'active', 'ussd_people'), (ussd, 'sessions', 'ussd_sessions'), (ussd, 'completed', 'ussd_reached_contact'),
+            (ussd, 'failures', 'ussd_failures'), (ussd, 'logins', 'ussd_logins'), (ussd, 'login_failed', 'ussd_logins_failed'),
+            (mobile, 'active', 'app_people'), (mobile, 'android', 'app_android_people'), (mobile, 'ios', 'app_iphone_people'),
+            (mobile, 'signups', 'app_accounts_new'), (mobile, 'logins', 'app_logins'), (mobile, 'download_clicks', 'download_link_taps'),
+            (web, 'visitors', 'web_visits'), (web, 'views', 'web_page_views'), (web, 'demo', 'web_demo_views'),
+            (web, 'signup_opens', 'web_signup_opens'), (web, 'signups', 'web_accounts_new'), (web, 'active', 'web_people'),
+            (web, 'logins', 'web_logins')]
+    resp = HttpResponse(content_type='text/csv; charset=utf-8')
+    resp['Content-Disposition'] = f'attachment; filename="{app.name.lower().replace(" ", "-")}-stats-{today}.csv"'
+    w = csv.writer(resp)
+    w.writerow(['day', 'downloads_total', 'downloads_new'] + [c[2] for c in cols])
+    prev = None
+    for i in range(179, -1, -1):
+        d = today - _dt.timedelta(days=i)
+        t = snaps.get(d)
+        new = (t - prev) if (t is not None and prev is not None) else ''
+        prev = t if t is not None else prev
+        key = d.isoformat()
+        w.writerow([key, '' if t is None else t, new] + [src.get(key, {}).get(k, '') for src, k, _n in cols])
+    return resp
+
+
+def _linked_app_fields(request):
+    import re as _re
+    from .models import LinkedApp
+    name = (request.POST.get('name') or '').strip()[:120]
+    repo = (request.POST.get('github_repo') or '').strip().strip('/')
+    repo = _re.sub(r'^https?://github\.com/', '', repo)[:140]
+    if not name:
+        return None, 'Enter the app name.'
+    if repo and not _re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo):
+        return None, 'The GitHub repository must look like owner/repo.'
+    platform = request.POST.get('platform') or 'android'
+    if platform not in dict(LinkedApp.PLATFORMS):
+        platform = 'other'
+    try:
+        position = max(0, int(request.POST.get('position') or 0))
+    except ValueError:
+        position = 0
+    fields = {'name': name, 'platform': platform, 'github_repo': repo, 'position': position,
+              'asset_match': (request.POST.get('asset_match') or '').strip()[:40]}
+    for f in ('website', 'download_url', 'stats_url'):
+        v = (request.POST.get(f) or '').strip()[:300]
+        if v and not v.startswith(('https://', 'http://')):
+            return None, 'Links must start with https://.'
+        fields[f] = v
+    env = (request.POST.get('stats_token_env') or '').strip().upper()
+    if env and not _re.fullmatch(r'[A-Z][A-Z0-9_]{1,59}', env):
+        return None, 'The token setting must be a name like PHONEBOOK_STATS_TOKEN (letters, digits and _), not the token itself.'
+    fields['stats_token_env'] = env
+    return fields, ''
+
+
+@login_required
+@require_POST
+def app_add(request):
+    from django.urls import reverse
+    from .models import LinkedApp
+    if not _is_admin(request.user):
+        return HttpResponseForbidden('Only admins can manage apps.')
+    fields, err = _linked_app_fields(request)
+    if err:
+        messages.error(request, err + ' The app was not added.')
+        return redirect(reverse('app_downloads') + '#manage')
+    a = LinkedApp.objects.create(**fields)
+    messages.success(request, f'Added {a.name}.')
+    return redirect(reverse('app_downloads') + f'?app={a.pk}')
+
+
+@login_required
+@require_POST
+def app_update(request, pk):
+    from django.urls import reverse
+    from .models import LinkedApp
+    if not _is_admin(request.user):
+        return HttpResponseForbidden('Only admins can manage apps.')
+    a = get_object_or_404(LinkedApp, pk=pk)
+    fields, err = _linked_app_fields(request)
+    if err:
+        messages.error(request, err + ' Nothing was changed.')
+        return redirect(reverse('app_downloads') + '#manage')
+    for k, v in fields.items():
+        setattr(a, k, v)
+    a.is_active = request.POST.get('is_active') == 'on'
+    a.save()
+    messages.success(request, f'Saved {a.name}.')
+    return redirect(reverse('app_downloads') + '#manage')
+
+
+@login_required
+@require_POST
+def app_delete(request, pk):
+    from django.urls import reverse
+    from .models import LinkedApp
+    if not _is_admin(request.user):
+        return HttpResponseForbidden('Only admins can manage apps.')
+    a = get_object_or_404(LinkedApp, pk=pk)
+    name = a.name
+    a.delete()
+    messages.success(request, f'Removed {name} and its download history.')
+    return redirect(reverse('app_downloads') + '#manage')

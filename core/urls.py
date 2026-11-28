@@ -498,6 +498,12 @@ urlpatterns = _html_redirects + [
     path('img/<path:path>', lambda r, path: views.public_site(r, f'img/{path}')),
     path('fonts/<path:path>', lambda r, path: views.public_site(r, f'fonts/{path}')),
     # Partner logos on odumacorp.com; admins manage them
+    # Download numbers for apps built by Oduma Corp (admin)
+    path('admin-panel/apps/', views.app_downloads, name='app_downloads'),
+    path('admin-panel/apps/add/', views.app_add, name='app_add'),
+    path('admin-panel/apps/<int:pk>/export.csv', views.app_downloads_export, name='app_downloads_export'),
+    path('admin-panel/apps/<int:pk>/edit/', views.app_update, name='app_update'),
+    path('admin-panel/apps/<int:pk>/delete/', views.app_delete, name='app_delete'),
     path('partners/manage/', views.partners_manage, name='partners_manage'),
     path('partners/add/', views.partner_add, name='partner_add'),
     path('partners/<int:pk>/edit/', views.partner_update, name='partner_update'),
