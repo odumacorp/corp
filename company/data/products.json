@@ -12,7 +12,7 @@
       "icon": "phone",
       "website": "https://phone-book.odumacorp.com/",
       "buttons": [
-        {"label": "Try the demo", "url": "#try", "style": "solid"},
+        {"label": "Create a free account", "url": "https://phone-book.odumacorp.com/app?start=register", "style": "solid"},
         {"label": "Visit the website", "url": "https://phone-book.odumacorp.com/", "style": "ghost"}
       ],
       "hero_extra": "<a class=\"dial-chip\" href=\"tel:*384*88041%23\"><span class=\"dot\"><svg class=\"i\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#i-phone\"/></svg></span><span>Tap to dial <code>*384*88041#</code></span></a>",

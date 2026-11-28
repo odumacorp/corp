@@ -633,3 +633,28 @@ html:not(.js) .car-ctrl{display:none}
   .gp-grid.collage .c2{grid-column:span 2}
   .gp-grid.collage .c1.r2{grid-row:span 2}
 }
+
+/* product hero with the live demo phone */
+.try--solo{grid-template-columns:minmax(0,1fr);max-width:620px;margin:0 auto}
+.hero-sim .pill{margin-bottom:14px}
+.hero-prod:has(.hero-sim){padding-bottom:56px}
+@media (max-width:860px){
+  .hero-prod:has(.hero-sim){padding-top:22px}
+  .hero-prod:has(.hero-sim) .wrap{display:flex;flex-direction:column;gap:0}
+  .hero-prod:has(.hero-sim) .wrap>div:first-child{display:contents}
+  .hero-prod:has(.hero-sim) .eyebrow{order:0}
+  .hero-prod:has(.hero-sim) h1{order:0;margin-bottom:16px}
+  .hero-prod:has(.hero-sim) .hero-sim{order:1;margin-bottom:30px}
+  .hero-prod:has(.hero-sim) .wrap>div:first-child>*:not(.eyebrow):not(h1){order:2}
+  .crumbs:has(+ .hero-prod .hero-sim){display:none}
+  .hero-prod:has(.hero-sim) .eyebrow{text-align:center;align-self:center;margin-bottom:6px}
+  .hero-prod:has(.hero-sim) h1{text-align:center}
+  .hero-sim .sim-screen{height:196px}
+  .hero-sim .pill{margin-bottom:12px}
+}
+.float .h3{font-size:22px}
+.hero-get{display:none}
+@media (max-width:860px){
+  .hero-sim .hero-get{display:block;width:100%;margin-top:26px;text-align:left}
+  #get{display:none}
+}

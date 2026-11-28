@@ -665,6 +665,31 @@ html:not(.js) .car-ctrl{display:none}
   .gp-grid.collage .c1.r2{grid-row:span 2}
 }
 
+/* product hero with the live demo phone */
+.try--solo{grid-template-columns:minmax(0,1fr);max-width:620px;margin:0 auto}
+.hero-sim .pill{margin-bottom:14px}
+.hero-prod:has(.hero-sim){padding-bottom:56px}
+@media (max-width:860px){
+  .hero-prod:has(.hero-sim){padding-top:22px}
+  .hero-prod:has(.hero-sim) .wrap{display:flex;flex-direction:column;gap:0}
+  .hero-prod:has(.hero-sim) .wrap>div:first-child{display:contents}
+  .hero-prod:has(.hero-sim) .eyebrow{order:0}
+  .hero-prod:has(.hero-sim) h1{order:0;margin-bottom:16px}
+  .hero-prod:has(.hero-sim) .hero-sim{order:1;margin-bottom:30px}
+  .hero-prod:has(.hero-sim) .wrap>div:first-child>*:not(.eyebrow):not(h1){order:2}
+  .crumbs:has(+ .hero-prod .hero-sim){display:none}
+  .hero-prod:has(.hero-sim) .eyebrow{text-align:center;align-self:center;margin-bottom:6px}
+  .hero-prod:has(.hero-sim) h1{text-align:center}
+  .hero-sim .sim-screen{height:196px}
+  .hero-sim .pill{margin-bottom:12px}
+}
+.float .h3{font-size:22px}
+.hero-get{display:none}
+@media (max-width:860px){
+  .hero-sim .hero-get{display:block;width:100%;margin-top:26px;text-align:left}
+  #get{display:none}
+}
+
 </style>
 </head>
 <body>
@@ -759,39 +784,56 @@ html:not(.js) .car-ctrl{display:none}
       <h1 id="h-prod">Remote Phonebook</h1>
       <p class="lead">Lost your phone, or the battery died? Dial *384*88041# from any phone, even a basic one with no internet, and your contacts are there. Organisations put the right contacts, notices and reminders in every member&#x27;s phone book.</p>
       <div class="cta-row">
-        <a class="btn btn-solid" href="#try">Try the demo</a>
+        <a class="btn btn-solid" href="https://phone-book.odumacorp.com/app?start=register">Create a free account</a>
         <a class="btn btn-ghost" href="https://phone-book.odumacorp.com/">Visit the website</a>
       </div>
 <a class="dial-chip" href="tel:*384*88041%23"><span class="dot"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg></span><span>Tap to dial <code>*384*88041#</code></span></a>
     </div>
-    <div class="art" role="img" aria-label="A basic phone dials *384*88041#, enters a PIN and opens the Remote Phone-Book menu. Behind it, the Remote Phonebook app on a smartphone, and a badge that says No internet needed.">
-      <div class="app-frame drift d2"><img src="/img/app-home-720.webp" srcset="/img/app-home-360.webp 360w, /img/app-home-720.webp 720w" sizes="(max-width:380px) 186px, (max-width:860px) 210px, 250px" width="360" height="720" alt="" fetchpriority="high"></div>
-      <div class="fp drift" aria-hidden="true">
+    <div class="sim-col hero-sim" id="try" role="region" aria-label="Remote Phonebook demo">
+      <span class="pill"><span class="dot" aria-hidden="true"></span>Live demo: tap the keys</span>
+      <div class="sim" id="sim">
         <div class="fp-top"></div>
-        <div class="fp-screen">
-          <div class="fr f1"><span class="lbl">Dialling</span><span class="typed"><span style="animation-delay:0.25s">*</span><span style="animation-delay:0.39s">3</span><span style="animation-delay:0.53s">8</span><span style="animation-delay:0.67s">4</span><span style="animation-delay:0.81s">*</span><span style="animation-delay:0.95s">8</span><span style="animation-delay:1.09s">8</span><span style="animation-delay:1.23s">0</span><span style="animation-delay:1.37s">4</span><span style="animation-delay:1.51s">1</span><span style="animation-delay:1.65s">#</span></span><span class="caret">|</span></div>
-          <div class="fr f2">Welcome to Remote
-Phone-Book
-Enter your phone
-number:
-0700 000 123</div>
-          <div class="fr f3">Enter your PIN:
-
-&#9679; &#9679; &#9679; &#9679;</div>
-          <div class="fr f4">Remote Phone-Book
+        <div class="sim-screen">
+          <pre class="sim-out" id="sim-out" tabindex="0" aria-live="polite" aria-label="Phone screen">Remote Phone-Book
 1. My contacts
 2. Emergency numbers
 3. My organisations
 4. Add contact
 5. Search contact
 6. Delete contact
-7. SMS me my contacts</div>
+7. SMS me my contacts
+000. Log out</pre>
+          <form class="sim-in" id="sim-form" autocomplete="off">
+            <label for="sim-input">Reply</label>
+            <input id="sim-input" name="reply" inputmode="tel" maxlength="20" spellcheck="false" enterkeyhint="send">
+          </form>
         </div>
-        <div class="fp-ctrl"><i></i><i></i></div>
-        <div class="fp-keys"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>*</span><span>0</span><span>#</span></div>
+        <div class="sim-ctrl">
+          <button type="button" class="k-send" data-k="send">Send</button>
+          <button type="button" class="k-del" data-k="del" aria-label="Del: delete last character">Del</button>
+        </div>
+        <div class="sim-keys" aria-label="Keypad" role="group">
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+          <button type="button" data-k="*">*</button><button type="button" data-k="0">0</button><button type="button" data-k="#">#</button>
+        </div>
       </div>
-      <div class="badge drift d3"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-wifi-off"/></svg> No internet needed</div>
+      <p class="sim-help">Tap the keys or type, then press Send. Nothing is sent; the contacts are made up.</p>
+      <div class="float hero-get">
+      <h2 class="h3">Try the real thing</h2>
+      <p style="margin:0">It's free to start. Pick whichever suits your phone.</p>
+      <ul class="acts">
+        <li><a href="https://phone-book.odumacorp.com/app?start=register"><span class="ico"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-user-plus"/></svg></span><span>Create a free account<small>Sign up with your phone number</small></span><svg class="i go" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a></li>
+        <li><a href="https://phone-book.odumacorp.com/app"><span class="ico"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-globe"/></svg></span><span>Open the web app<small>Works in any browser</small></span><svg class="i go" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a></li>
+        <li><a href="tel:*384*88041%23"><span class="ico"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg></span><span>Dial <code>*384*88041#</code><small>Any phone, no internet needed</small></span><svg class="i go" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a></li>
+        <li><a href="https://phone-book.odumacorp.com/android"><span class="ico"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-download"/></svg></span><span>Download for Android<small>From phone-book.odumacorp.com</small></span><svg class="i go" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a></li>
+      </ul>
+      <p class="soon">iPhone app coming soon. Until then, iPhone users can use the web app or dial the code.</p>
+      <p class="org-line">Running an organisation? <a href="https://phone-book.odumacorp.com/platform/">Set it up</a></p>
+      </div>
     </div>
+
   </div>
 </section>
 
@@ -811,14 +853,14 @@ number:
 </section>
 
 <!-- 4. Try Remote Phonebook -->
-<section id="try" class="mist" aria-labelledby="h-try">
+<section id="get" class="mist" aria-labelledby="h-try">
   <div class="wrap">
     <div class="sec-head rv">
-      <span class="eyebrow">Try Remote Phonebook</span>
-      <h2 id="h-try">See it on a basic phone, right here</h2>
-      <p>Tap the keys or type, then press Send. This is the same menu you get when you dial <b>*384*88041#</b>.</p>
+      <span class="eyebrow">Get Remote Phonebook</span>
+      <h2 id="h-try">Start using it today</h2>
+      <p>The demo above is the same menu you get when you dial <b>*384*88041#</b>.</p>
     </div>
-    <div class="try">
+    <div class="try try--solo">
       <div class="try-actions rv">
         <div class="float">
           <h3>Try the real thing</h3>
@@ -832,38 +874,6 @@ number:
           <p class="soon">iPhone app coming soon. Until then, iPhone users can use the web app or dial the code.</p>
           <p class="org-line">Running an organisation? <a href="https://phone-book.odumacorp.com/platform/">Set it up</a></p>
         </div>
-      </div>
-      <div class="sim-col rv" style="--d:.08s">
-        <span class="pill"><span class="dot" aria-hidden="true"></span>Demo: nothing is sent</span>
-        <div class="sim" id="sim">
-          <div class="fp-top"></div>
-          <div class="sim-screen">
-            <pre class="sim-out" id="sim-out" tabindex="0" aria-live="polite" aria-label="Phone screen">Remote Phone-Book
-1. My contacts
-2. Emergency numbers
-3. My organisations
-4. Add contact
-5. Search contact
-6. Delete contact
-7. SMS me my contacts
-000. Log out</pre>
-            <form class="sim-in" id="sim-form" autocomplete="off">
-              <label for="sim-input">Reply</label>
-              <input id="sim-input" name="reply" inputmode="tel" maxlength="20" spellcheck="false" enterkeyhint="send">
-            </form>
-          </div>
-          <div class="sim-ctrl">
-            <button type="button" class="k-send" data-k="send">Send</button>
-            <button type="button" class="k-del" data-k="del" aria-label="Del: delete last character">Del</button>
-          </div>
-          <div class="sim-keys" aria-label="Keypad" role="group">
-            <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
-            <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
-            <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
-            <button type="button" data-k="*">*</button><button type="button" data-k="0">0</button><button type="button" data-k="#">#</button>
-          </div>
-        </div>
-        <p class="sim-help">Everything stays in your browser. The contacts here are made up.</p>
       </div>
     </div>
   </div>
