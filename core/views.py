@@ -4619,6 +4619,9 @@ def admin_panel(request):
     total_with_location = sum(d['total'] for _, d in location_list)
 
     return render(request, 'admin_panel.html', {
+        # Edit Project dialog: the real choices (keys stored on Project)
+        'project_industry_choices': INDUSTRY_CHOICES,
+        'project_status_choices':   Project.STATUS_CHOICES,
         # core data
         'users':               users,
         'projects':            projects,
@@ -4904,8 +4907,41 @@ def admin_edit_post(request, post_id):
         return JsonResponse({'ok': False, 'error': str(exc)}, status=500)
 
 @login_required
+@require_POST
 def admin_edit_project(request, project_id):
-    return _admin_post_redirect(request)
+    """Admin panel → Projects → Edit: title, industry, status, description and logo."""
+    if not _is_admin(request.user):
+        return redirect('app')
+    project = get_object_or_404(Project, pk=project_id)
+    title = (request.POST.get('title') or '').strip()[:200]
+    if not title:
+        messages.error(request, 'The project needs a title. Nothing was changed.')
+        return redirect(_safe_referer(request, 'admin_panel'))
+    industry = request.POST.get('industry', '')
+    status = request.POST.get('status', '')
+    upload = request.FILES.get('logo')
+    if upload:
+        err = _partner_logo_error(upload)
+        if err:
+            messages.error(request, err + ' Nothing was changed.')
+            return redirect(_safe_referer(request, 'admin_panel'))
+    project.title = title
+    if industry in dict(INDUSTRY_CHOICES):
+        project.industry = industry
+    if status in dict(Project.STATUS_CHOICES):
+        project.status = status
+    project.description = (request.POST.get('description') or '').strip()
+    if (upload or request.POST.get('remove_logo') == 'on') and project.logo:
+        try:
+            project.logo.delete(save=False)
+        except Exception:
+            pass
+        project.logo = None
+    if upload:
+        project.logo = upload
+    project.save()
+    messages.success(request, f'Saved “{project.title}”.')
+    return redirect(_safe_referer(request, 'admin_panel'))
 
 @login_required
 def admin_event_attendees(request, event_id):
@@ -10224,6 +10260,62 @@ def app_downloads(request):
     })
 
 
+def solution_logo(request, slug):
+    """Public: the solution's logo (set by admins in App downloads → Solutions). Its own website loads it for the
+    header and keeps its built-in logo when there's none (404)."""
+    from django.http import Http404, HttpResponseRedirect
+    from .models import LinkedApp
+    app = LinkedApp.objects.filter(slug=slug, is_active=True).exclude(logo='').exclude(logo__isnull=True).first()
+    project = None if app else Project.objects.filter(slug=slug, is_hidden=False).exclude(logo='').exclude(logo__isnull=True).first()
+    if not app and not project:
+        raise Http404('No logo')
+    response = HttpResponseRedirect(app.logo_url if app else project.logo_url)
+    response['Cache-Control'] = 'public, max-age=600'
+    response['Access-Control-Allow-Origin'] = '*'
+    return response
+
+
+@login_required
+@require_POST
+def project_logo_update(request, pk):
+    """Upload, replace or remove a project's logo (its owner or an admin). Returns JSON for the project page."""
+    project = get_object_or_404(Project, pk=pk)
+    if not (project.owner_id == request.user.pk or _is_admin(request.user)):
+        return JsonResponse({'ok': False, 'error': "Only the project's owner or an admin can change its logo."}, status=403)
+    upload = request.FILES.get('logo')
+    if upload:
+        err = _partner_logo_error(upload)
+        if err:
+            return JsonResponse({'ok': False, 'error': err}, status=400)
+    elif request.POST.get('remove') != '1':
+        return JsonResponse({'ok': False, 'error': 'Choose an image.'}, status=400)
+    if project.logo:
+        try:
+            project.logo.delete(save=False)
+        except Exception:
+            pass
+        project.logo = None
+    if upload:
+        project.logo = upload
+    project.save(update_fields=['logo'])
+    return JsonResponse({'ok': True, 'logo': project.logo_url or None})
+
+
+def solution_info(request, slug):
+    """Public JSON for the solution's own website: {"name", "logo"} (logo is null when none is set)."""
+    from .models import LinkedApp
+    app = LinkedApp.objects.filter(slug=slug, is_active=True).first()
+    project = Project.objects.filter(slug=slug, is_hidden=False).first()  # the innovation with the same web name
+    if not app and not project:
+        response = JsonResponse({'error': 'not found'}, status=404)
+    else:
+        logo = (app.logo_url if app else '') or (project.logo_url if project else '')
+        response = JsonResponse({'name': app.name if app else project.title, 'logo': logo or None})
+        response['Cache-Control'] = 'public, max-age=300'
+    response['Access-Control-Allow-Origin'] = '*'
+    return response
+
+
 @login_required
 def app_list(request, pk):
     """The Users tab's and USSD tab's lists, loaded into the page when opened: registered users, USSD sessions, logins
@@ -10361,6 +10453,17 @@ def _linked_app_fields(request):
     if env and not _re.fullmatch(r'[A-Z][A-Z0-9_]{1,59}', env):
         return None, 'The token setting must be a name like PHONEBOOK_STATS_TOKEN (letters, digits and _), not the token itself.'
     fields['stats_token_env'] = env
+    slug = (request.POST.get('slug') or '').strip().lower()
+    if slug and not _re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', slug):
+        return None, 'The web name can only use lowercase letters, digits and hyphens (e.g. remote-phonebook).'
+    if slug and LinkedApp.objects.filter(slug=slug).exclude(pk=request.resolver_match.kwargs.get('pk')).exists():
+        return None, f'Another solution already uses the web name “{slug}”.'
+    fields['slug'] = slug[:60]
+    upload = request.FILES.get('logo')
+    if upload:
+        err = _partner_logo_error(upload)
+        if err:
+            return None, err
     return fields, ''
 
 
@@ -10375,7 +10478,7 @@ def app_add(request):
     if err:
         messages.error(request, err + ' The app was not added.')
         return redirect(reverse('app_downloads') + '#manage')
-    a = LinkedApp.objects.create(**fields)
+    a = LinkedApp.objects.create(logo=request.FILES.get('logo'), **fields)
     messages.success(request, f'Added {a.name}.')
     return redirect(reverse('app_downloads') + f'?app={a.pk}')
 
@@ -10395,6 +10498,15 @@ def app_update(request, pk):
     for k, v in fields.items():
         setattr(a, k, v)
     a.is_active = request.POST.get('is_active') == 'on'
+    new_logo = request.FILES.get('logo')
+    if (new_logo or request.POST.get('remove_logo') == 'on') and a.logo:
+        try:
+            a.logo.delete(save=False)  # replace or remove: drop the old file from storage
+        except Exception:
+            pass
+        a.logo = None
+    if new_logo:
+        a.logo = new_logo
     a.save()
     messages.success(request, f'Saved {a.name}.')
     return redirect(reverse('app_downloads') + '#manage')

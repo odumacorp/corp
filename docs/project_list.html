@@ -170,7 +170,7 @@
           {% if proj.review_status == 'featured' %}<span class="dir-flag">★ Featured</span>{% endif %}
         </div>
         <div class="dir-head">
-          <span class="dir-av" aria-hidden="true">{{ o.first_name|first|upper }}{{ o.last_name|first|upper }}{% if o.profile_pics %}<img src="{{ o.profile_pics.url }}" alt="" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;border-radius:50%;">{% endif %}</span>
+          {% if proj.logo %}<span class="dir-av" aria-hidden="true">{{ proj.title|first|upper }}<img src="{{ proj.logo_url }}" alt="" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;border-radius:50%;object-fit:cover;"></span>{% else %}<span class="dir-av" aria-hidden="true">{{ o.first_name|first|upper }}{{ o.last_name|first|upper }}{% if o.profile_pics %}<img src="{{ o.profile_pics.url }}" alt="" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;border-radius:50%;">{% endif %}</span>{% endif %}
           <div class="dir-who">
             <h2 class="dir-name"><a href="{{ proj.get_absolute_url }}">{{ proj.title }}</a></h2>
             <p class="dir-company">by {{ o.get_full_name|default:o.username }}</p>

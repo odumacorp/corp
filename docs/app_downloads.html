@@ -169,6 +169,14 @@ html:not(.stx-js) .stx-panel-h{position:static;margin:24px 0 12px;font-size:20px
 .stx-form label span{font-weight:400;color:var(--muted)}
 .stx-form input[type=text],.stx-form input[type=url],.stx-form input[type=number],.stx-form select{width:100%;min-height:44px;padding:9px 12px;border:1px solid #C9D3E1;border-radius:10px;font-family:inherit;font-size:15px;color:var(--ink);background:#fff}
 .stx-form input:focus,.stx-form select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,74,173,.15)}
+.stx-logo-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.stx-logo-prev{width:56px;height:56px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,#0A5AC4,#004AAD);color:#fff;font-weight:800;font-size:20px;box-shadow:0 0 0 3px #fff,0 4px 14px -4px rgba(15,27,51,.35)}
+.stx-logo-prev img{width:100%;height:100%;object-fit:cover}
+.stx-logo-row input[type=file]{font-family:inherit;font-size:14px;max-width:100%}
+.stx-app-logo{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 2px #fff,0 2px 8px -2px rgba(15,27,51,.3)}
+.stx-solutions a{flex-direction:row!important;align-items:center;gap:10px}
+.stx-solutions a .stx-sol-txt{display:flex;flex-direction:column}
+.stx-solutions a img{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}
 .stx-check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:400!important}
 .stx-check input{width:20px;height:20px}
 .stx-acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -196,7 +204,7 @@ html:not(.stx-js) .stx-panel-h{position:static;margin:24px 0 12px;font-size:20px
       <div class="stx-pick">
         <span class="stx-pick-label" id="pick-label">Solution</span>
         <nav class="stx-solutions" aria-labelledby="pick-label">
-          {% for a in solutions %}<a href="?app={{ a.pk }}&amp;range={{ range }}" aria-current="{% if selected and a.pk == selected.pk %}page{% else %}false{% endif %}"><b>{{ a.name }}</b><small>{{ a.get_platform_display }}</small></a>{% endfor %}
+          {% for a in solutions %}<a href="?app={{ a.pk }}&amp;range={{ range }}" aria-current="{% if selected and a.pk == selected.pk %}page{% else %}false{% endif %}">{% if a.logo %}<img src="{{ a.logo_url }}" alt="">{% endif %}<span class="stx-sol-txt"><b>{{ a.name }}</b><small>{{ a.get_platform_display }}</small></span></a>{% endfor %}
         </nav>
       </div>
       {% endif %}
@@ -215,7 +223,7 @@ html:not(.stx-js) .stx-panel-h{position:static;margin:24px 0 12px;font-size:20px
     {% with a=s.app u=s.usage pks=s.app.pk|stringformat:'s' %}
     <section class="stx-card" id="app-{{ a.pk }}" aria-labelledby="app-h-{{ a.pk }}">
       <div class="stx-head">
-        <h2 id="app-h-{{ a.pk }}">{{ a.name }} <span class="stx-tag">{{ a.get_platform_display }}</span></h2>
+        <h2 id="app-h-{{ a.pk }}">{% if a.logo %}<img class="stx-app-logo" src="{{ a.logo_url }}" alt="">{% endif %}{{ a.name }} <span class="stx-tag">{{ a.get_platform_display }}</span></h2>
         <div class="stx-links">
           {% if a.download_url %}<a href="{{ a.download_url }}" target="_blank" rel="noopener">Download link</a>{% endif %}
           {% if a.website %}<a href="{{ a.website }}" target="_blank" rel="noopener">Website</a>{% endif %}
@@ -268,7 +276,7 @@ html:not(.stx-js) .stx-panel-h{position:static;margin:24px 0 12px;font-size:20px
         <li>
           <details>
             <summary><b>{{ a.name }}</b> <span class="stx-tag">{{ a.get_platform_display }}</span>{% if not a.is_active %}<span class="stx-off">Hidden</span>{% endif %}<span style="color:var(--muted);font-size:14px;">{{ a.github_repo|default:"No GitHub repository" }}</span><span class="stx-edit">Edit</span></summary>
-            <form class="stx-form" method="post" action="{% url 'app_update' a.pk %}">
+            <form class="stx-form" method="post" enctype="multipart/form-data" action="{% url 'app_update' a.pk %}">
               {% csrf_token %}
               {% include '_partials/app_fields.html' with a=a %}
               <div class="full stx-acts">
@@ -286,7 +294,7 @@ html:not(.stx-js) .stx-panel-h{position:static;margin:24px 0 12px;font-size:20px
       </ul>
       {% endif %}
       <h3 class="stx-sec">Add a solution</h3>
-      <form class="stx-form" method="post" action="{% url 'app_add' %}">
+      <form class="stx-form" method="post" enctype="multipart/form-data" action="{% url 'app_add' %}">
         {% csrf_token %}
         {% include '_partials/app_fields.html' with a=None %}
         <div class="full stx-acts"><button type="submit" class="dir-btn dir-btn--solid">Add solution</button></div>

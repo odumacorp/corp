@@ -193,7 +193,32 @@ def make_unique_slug(model, text, exclude_pk=None, reserved=(), fallback='item')
     return slug
 
 
+from cloudinary_storage.storage import MediaCloudinaryStorage
+from django.utils.deconstruct import deconstructible
+
+@deconstructible
+class ChatAttachmentStorage(MediaCloudinaryStorage):
+    """
+    Picks the correct Cloudinary resource_type by file extension so that
+    videos are uploaded as 'video', images as 'image', and everything else
+    as 'raw'.  The base MediaCloudinaryStorage defaults to 'image', which
+    silently rejects video uploads.
+    """
+    _VIDEO_EXT = {'mp4', 'webm', 'mov', 'avi', 'mkv', 'm4v', 'flv', 'wmv', 'ogv'}
+    _IMAGE_EXT = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'tiff', 'heic'}
+
+    def _get_resource_type(self, name):
+        ext = name.rsplit('.', 1)[-1].lower() if '.' in name else ''
+        if ext in self._VIDEO_EXT:
+            return 'video'
+        if ext in self._IMAGE_EXT:
+            return 'image'
+        return 'raw'
+
+
 class Project(models.Model):
+    logo = models.FileField(storage=ChatAttachmentStorage(), upload_to='projects/logos/', blank=True, null=True,
+                            help_text="The project's logo: shown round on its page and card, and on its own website.")
     STATUS_CHOICES = (
         ('draft', 'Draft'),
         ('in_progress', 'In Progress'),
@@ -359,6 +384,13 @@ class Project(models.Model):
         if self.slug:
             return reverse('project_detail_slug', kwargs={'slug': self.slug})
         return reverse('project_detail', kwargs={'pk': self.pk})
+
+    @property
+    def logo_url(self):
+        """The project's logo as a 320x320 square (sharp at the round 76px badge), or ''."""
+        if not self.logo:
+            return ''
+        return cloudinary_typed_url(self.logo.url, 'image', 'c_fill,g_center,w_320,h_320,q_auto,f_auto')
 
     def average_rating(self):
         ratings = self.ratings.all()
@@ -889,29 +921,6 @@ class Message(models.Model):
 
 
 
-from cloudinary_storage.storage import MediaCloudinaryStorage
-from django.utils.deconstruct import deconstructible
-
-@deconstructible
-class ChatAttachmentStorage(MediaCloudinaryStorage):
-    """
-    Picks the correct Cloudinary resource_type by file extension so that
-    videos are uploaded as 'video', images as 'image', and everything else
-    as 'raw'.  The base MediaCloudinaryStorage defaults to 'image', which
-    silently rejects video uploads.
-    """
-    _VIDEO_EXT = {'mp4', 'webm', 'mov', 'avi', 'mkv', 'm4v', 'flv', 'wmv', 'ogv'}
-    _IMAGE_EXT = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'tiff', 'heic'}
-
-    def _get_resource_type(self, name):
-        ext = name.rsplit('.', 1)[-1].lower() if '.' in name else ''
-        if ext in self._VIDEO_EXT:
-            return 'video'
-        if ext in self._IMAGE_EXT:
-            return 'image'
-        return 'raw'
-
-
 class MessageAttachment(models.Model):
     ATTACHMENT_TYPES = [
         ('image', 'Image'),
@@ -1066,6 +1075,16 @@ class LinkedApp(models.Model):
     asset_match  = models.CharField(max_length=40, blank=True, default='.apk', help_text='Count only release files whose name ends with this (blank: every file).')
     stats_url    = models.URLField(max_length=300, blank=True, default='', help_text="The app's usage feed, e.g. https://phone-book.odumacorp.com/api/stats/app")
     stats_token_env = models.CharField(max_length=60, blank=True, default='', help_text='Name of the environment variable holding the feed token (never the token itself).')
+    slug         = models.SlugField(max_length=60, blank=True, default='', help_text="Short web name, e.g. remote-phonebook. The solution's site loads its logo from /api/solutions/<slug>/logo/.")
+    logo         = models.FileField(storage=ChatAttachmentStorage(), upload_to='solutions/', blank=True, null=True,
+                                    help_text="The solution's own logo, shown on its website's header (round, at least 320px).")
+
+    @property
+    def logo_url(self):
+        """The logo as a 320x320 square (crisp at the 76px header badge on high-density screens)."""
+        if not self.logo:
+            return ''
+        return cloudinary_typed_url(self.logo.url, 'image', 'c_fill,g_center,w_320,h_320,q_auto,f_auto')
     position     = models.PositiveIntegerField(default=0)
     is_active    = models.BooleanField(default=True)
     created_at   = models.DateTimeField(auto_now_add=True)

@@ -2591,7 +2591,7 @@ html.oc-dark :not(input):not(textarea):not(select):not(button) { box-shadow:none
 .oc-breadcrumbs__link:hover { color:#003A8C; text-underline-offset:3px; }
 .oc-breadcrumbs__sep { color:#9AA4B4; margin:0 8px; }
 .oc-breadcrumbs__current { color:#0F1B33; font-weight:600; }
-.oc-back-btn { min-height:40px; padding:0 16px 0 12px; margin:12px 24px 4px max(24px, calc((100vw - 1200px) / 2));
+.oc-back-btn { min-height:40px; padding:0 16px 0 12px; margin:12px 24px 4px max(24px, calc(50% - 600px)); /* % = its container, so it lines up with the breadcrumbs inside centred page wrappers too */
   border:1px solid #E2E6EE; border-radius:999px; background:#fff; color:#0F1B33; font-family:'DM Sans',system-ui,sans-serif; font-size:14.5px; font-weight:700; box-shadow:none; min-width:0; }
 .oc-back-btn:hover { border-color:#9DB2D6; background:#fff; color:#004AAD; transform:none; box-shadow:none; }
 .oc-back-btn:focus-visible { outline:3px solid #004AAD; outline-offset:2px; }

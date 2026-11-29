@@ -8,5 +8,15 @@
 <div><label for="af-dl-{{ p }}">Download link <span>(optional)</span></label><input type="url" id="af-dl-{{ p }}" name="download_url" maxlength="300" value="{{ a.download_url|default:'' }}" placeholder="https://"></div>
 <div><label for="af-feed-{{ p }}">Usage feed <span>(optional)</span></label><input type="url" id="af-feed-{{ p }}" name="stats_url" maxlength="300" value="{{ a.stats_url|default:'' }}" placeholder="https://…/api/stats/app"></div>
 <div><label for="af-env-{{ p }}">Feed token setting <span>(name only)</span></label><input type="text" id="af-env-{{ p }}" name="stats_token_env" maxlength="60" value="{{ a.stats_token_env|default:'' }}" placeholder="PHONEBOOK_STATS_TOKEN" spellcheck="false" autocapitalize="characters"></div>
+<div><label for="af-slug-{{ p }}">Web name <span>(for its logo)</span></label><input type="text" id="af-slug-{{ p }}" name="slug" maxlength="60" value="{{ a.slug|default:'' }}" placeholder="remote-phonebook" spellcheck="false" autocapitalize="none" pattern="[a-z0-9]+(-[a-z0-9]+)*"></div>
+<div class="full stx-logo-field">
+  <label for="af-logo-{{ p }}">Logo <span>(round works best; PNG, JPG, WebP or SVG, up to 5 MB)</span></label>
+  <div class="stx-logo-row">
+    <span class="stx-logo-prev">{% if a and a.logo %}<img src="{{ a.logo_url }}" alt="Current logo of {{ a.name }}">{% else %}<span aria-hidden="true">{{ a.name|default:"?"|first|upper }}</span>{% endif %}</span>
+    <input type="file" id="af-logo-{{ p }}" name="logo" accept=".png,.jpg,.jpeg,.webp,.svg,.gif,image/*">
+    {% if a and a.logo %}<label class="stx-check"><input type="checkbox" name="remove_logo"> Remove logo</label>{% endif %}
+  </div>
+  {% if a and a.slug %}<p class="stx-note" style="margin:6px 0 0">Its website shows this logo in the header, from <code>/api/solutions/{{ a.slug }}/logo/</code>.</p>{% endif %}
+</div>
 <div class="full"><label for="af-web-{{ p }}">Website <span>(optional)</span></label><input type="url" id="af-web-{{ p }}" name="website" maxlength="300" value="{{ a.website|default:'' }}" placeholder="https://"></div>
 {% endwith %}

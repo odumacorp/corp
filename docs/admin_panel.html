@@ -1102,7 +1102,7 @@
                   <a href="{{ p.get_absolute_url }}" class="adm-act-btn adm-btn-view">View</a>
                   <span id="proj-desc-{{ p.id }}" style="display:none;">{{ p.description }}</span>
                   <button type="button" class="adm-act-btn adm-btn-primary"
-                    onclick="openEditProject({{ p.id }},'{{ p.title|escapejs }}','{{ p.industry }}','{{ p.status }}')">
+                    onclick="openEditProject({{ p.id }},'{{ p.title|escapejs }}','{{ p.industry|escapejs }}','{{ p.status|escapejs }}','{{ p.logo_url|escapejs }}')">
                     <i class="fi fi-rr-pencil"></i> Edit
                   </button>
                   <form method="post" action="{% url 'admin_toggle_hide_project' p.id %}" style="display:inline">
@@ -4332,11 +4332,20 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+<style>
+.ep-logo-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.ep-logo-prev{width:64px;height:64px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,#0A5AC4,#004AAD);color:#fff;font-weight:800;font-size:24px;border:3px solid #fff;box-shadow:0 4px 14px -4px rgba(15,27,51,.35)}
+.ep-logo-prev img{width:100%;height:100%;object-fit:cover}
+.ep-logo-row input[type=file]{font-family:inherit;font-size:14px;max-width:100%}
+.ep-logo-rm{display:flex!important;align-items:center;gap:8px;min-height:40px;text-transform:none!important;letter-spacing:0!important;font-weight:500!important}
+.ep-logo-rm[hidden]{display:none!important}
+.ep-logo-note{margin:6px 0 0;font-size:12.5px;color:#5B6475}
+</style>
 <!-- ── Edit Project Modal ── -->
 <div class="adm-modal-overlay" id="edit-project-modal">
   <div class="adm-modal" style="max-width:560px;width:100%;max-height:90vh;overflow-y:auto;">
     <h3>Edit Project</h3>
-    <form method="post" id="edit-project-form">
+    <form method="post" id="edit-project-form" enctype="multipart/form-data">
       {% csrf_token %}
       <div class="adm-broadcast-field" style="margin-bottom:12px;">
         <label>Title *</label>
@@ -4347,24 +4356,28 @@ document.addEventListener('DOMContentLoaded', function() {
           <label>Industry</label>
           <select name="industry" id="ep-industry" class="adm-broadcast-select">
             <option value="">— Select —</option>
-            <option>Technology</option><option>Healthcare</option><option>Finance</option>
-            <option>Education</option><option>Agriculture</option><option>Energy</option>
-            <option>Manufacturing</option><option>Retail</option><option>Other</option>
+            {% for key, label in project_industry_choices %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
           </select>
         </div>
         <div class="adm-broadcast-field">
           <label>Status</label>
           <select name="status" id="ep-status" class="adm-broadcast-select">
-            <option value="draft">Draft</option>
-            <option value="active">Active</option>
-            <option value="funded">Funded</option>
-            <option value="closed">Closed</option>
+            {% for key, label in project_status_choices %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
           </select>
         </div>
       </div>
       <div class="adm-broadcast-field" style="margin-bottom:14px;">
-        <label>Description</label>
+        <label for="ep-description">Description</label>
         <textarea name="description" id="ep-description" class="adm-broadcast-textarea" rows="5"></textarea>
+      </div>
+      <div class="adm-broadcast-field ep-logo-field" style="margin-bottom:14px;">
+        <label for="ep-logo">Logo <span style="font-weight:400;text-transform:none;letter-spacing:0;">(PNG, JPG, WebP or SVG, up to 5 MB; square or round works best)</span></label>
+        <div class="ep-logo-row">
+          <span class="ep-logo-prev" id="ep-logo-prev" aria-hidden="true"></span>
+          <input type="file" name="logo" id="ep-logo" accept=".png,.jpg,.jpeg,.webp,.svg,.gif,image/*">
+          <label class="ep-logo-rm" id="ep-logo-rm-wrap"><input type="checkbox" name="remove_logo" id="ep-logo-rm"> Remove logo</label>
+        </div>
+        <p class="ep-logo-note">Shown round on the project page and card, and on the solution's own website when it has the same web name.</p>
       </div>
       <div class="adm-modal-actions">
         <button type="button" class="adm-modal-cancel" onclick="closeEditProject()">Cancel</button>
@@ -5058,10 +5071,21 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // ---- Edit Project modal ----
   var EP_BASE = "{% url 'admin_edit_project' project_id=0 %}".replace('/0/edit/', '/');
-  window.openEditProject = function(id, title, industry, status) {
+  window.openEditProject = function(id, title, industry, status, logo) {
     document.getElementById('edit-project-form').action = EP_BASE + id + '/edit/';
     document.getElementById('ep-title').value    = title;
     document.getElementById('ep-status').value   = status;
+    // Logo: preview the current one (or the title's first letter); a chosen file previews before saving
+    var prev = document.getElementById('ep-logo-prev'), file = document.getElementById('ep-logo');
+    file.value = ''; document.getElementById('ep-logo-rm').checked = false;
+    prev.innerHTML = logo ? '<img src="' + logo.replace(/"/g, '&quot;') + '" alt="">' : '';
+    if (!logo) prev.textContent = (title || '?').charAt(0).toUpperCase();
+    document.getElementById('ep-logo-rm-wrap').hidden = !logo;
+    file.onchange = function () {
+      if (!file.files[0]) return;
+      var img = document.createElement('img'); img.alt = ''; img.src = URL.createObjectURL(file.files[0]);
+      prev.innerHTML = ''; prev.appendChild(img);
+    };
     var indSel = document.getElementById('ep-industry');
     for (var i = 0; i < indSel.options.length; i++) {
       if (indSel.options[i].value === industry || indSel.options[i].text === industry) {

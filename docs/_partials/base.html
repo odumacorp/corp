@@ -957,6 +957,19 @@
     }, true);
   }
 
+  /* Back buttons: go back only when the previous page was on this site; otherwise (link from WhatsApp, a new tab…)
+     go to the page's parent from the breadcrumbs, so Back never leaves Oduma Corp. */
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('.oc-back-btn');
+    if (!btn) return;
+    var cameFromHere = false;
+    try { cameFromHere = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (err) {}
+    if (cameFromHere && history.length > 1) return;   // the button's own history.back() runs
+    e.preventDefault(); e.stopPropagation();
+    var crumbs = document.querySelectorAll('.oc-breadcrumbs a[href]');
+    location.href = crumbs.length ? crumbs[crumbs.length - 1].href : '/app/';
+  }, true);
+
   /* Save for offline — callable from any page */
   window.ocSaveOffline = function(url, btn) {
     function say(msg) { window.ocToast ? ocToast(msg) : null; }

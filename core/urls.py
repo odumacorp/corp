@@ -223,6 +223,7 @@ urlpatterns = _html_redirects + [
     path('investor/profile/update/', views.update_investor_profile, name='update_investor_profile'),
     path('projects/<int:pk>/request-pitch/', views.request_pitch, name='request_pitch'),
     path('projects/<int:pk>/interest/', views.toggle_project_interest, name='toggle_project_interest'),
+    path('projects/<int:pk>/logo/', views.project_logo_update, name='project_logo_update'),
 
     # Proposals
     path('proposals/', views.proposals_list, name='proposals_list'),
@@ -504,6 +505,8 @@ urlpatterns = _html_redirects + [
     path('admin-panel/apps/add/', views.app_add, name='app_add'),
     path('admin-panel/apps/<int:pk>/export.csv', views.app_downloads_export, name='app_downloads_export'),
     path('admin-panel/apps/<int:pk>/list/', views.app_list, name='app_list'),
+    path('api/solutions/<slug:slug>/', views.solution_info, name='solution_info'),
+    path('api/solutions/<slug:slug>/logo/', views.solution_logo, name='solution_logo'),
     path('admin-panel/apps/<int:pk>/edit/', views.app_update, name='app_update'),
     path('admin-panel/apps/<int:pk>/delete/', views.app_delete, name='app_delete'),
     path('partners/manage/', views.partners_manage, name='partners_manage'),
