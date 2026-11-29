@@ -33,12 +33,29 @@
   </section>
 
   <div class="dir-wrap">
-    {% if user.is_authenticated and my_companies %}
+    {% if user.is_authenticated %}
     <div class="dir-tabs" role="tablist" aria-label="Companies">
       <button type="button" id="cl-tab-all" class="dir-tab" role="tab" aria-selected="true" aria-controls="cl-panel-all" onclick="clSwitchTab('all')">All companies <small>{{ total_count }}</small></button>
-      <button type="button" id="cl-tab-mine" class="dir-tab" role="tab" aria-selected="false" aria-controls="cl-panel-mine" onclick="clSwitchTab('mine')">My companies <small>{{ my_companies|length }}</small></button>
+      <button type="button" id="cl-tab-saved" class="dir-tab" role="tab" aria-selected="false" aria-controls="cl-panel-saved" tabindex="-1" onclick="clSwitchTab('saved')">Saved <small id="cl-saved-count">{{ saved_companies|length }}</small></button>
+      {% if my_companies %}
+      <button type="button" id="cl-tab-mine" class="dir-tab" role="tab" aria-selected="false" aria-controls="cl-panel-mine" tabindex="-1" onclick="clSwitchTab('mine')">My companies <small>{{ my_companies|length }}</small></button>
+      {% endif %}
     </div>
 
+    <div id="cl-panel-saved" role="tabpanel" aria-labelledby="cl-tab-saved" hidden>
+      <p class="dir-count" style="margin:22px 0 0;" aria-live="polite"><b id="cl-saved-n">{{ saved_companies|length }}</b> saved compan<span id="cl-saved-s">{{ saved_companies|length|pluralize:"y,ies" }}</span>. Press the bookmark on any company to save it here.</p>
+      <ul class="dir-grid" id="cl-saved-grid" style="margin-top:14px;"{% if not saved_companies %} hidden{% endif %}>
+        {% for company in saved_companies %}
+        {% include '_partials/company_dir_card.html' %}
+        {% endfor %}
+      </ul>
+      <div class="dir-empty" id="cl-saved-empty" style="margin-top:14px;"{% if saved_companies %} hidden{% endif %}>
+        <h2>No saved companies yet</h2>
+        <p>Press the bookmark button on a company in <b>All companies</b> to keep it here for later.</p>
+      </div>
+    </div>
+
+    {% if my_companies %}
     <div id="cl-panel-mine" role="tabpanel" aria-labelledby="cl-tab-mine" hidden>
       <ul class="dir-grid" style="margin-top:22px;">
         {% for company in my_companies %}
@@ -47,8 +64,9 @@
       </ul>
     </div>
     {% endif %}
+    {% endif %}
 
-    <div id="cl-panel-all" role="tabpanel">
+    <div id="cl-panel-all" role="tabpanel"{% if user.is_authenticated %} aria-labelledby="cl-tab-all"{% endif %}>
       <div class="dir-bar">
         <p class="dir-count" aria-live="polite">
           {% if q or selected_industry or owner_filter %}
@@ -89,19 +107,35 @@
 </div>
 
 <script>
-/* Tabs: All / My companies */
-function clSwitchTab(tab) {
-  var mine = tab === 'mine';
-  var pm = document.getElementById('cl-panel-mine'), pa = document.getElementById('cl-panel-all');
-  if (!pm) return;
-  pm.hidden = !mine; pa.hidden = mine;
-  document.getElementById('cl-tab-mine').setAttribute('aria-selected', String(mine));
-  document.getElementById('cl-tab-all').setAttribute('aria-selected', String(!mine));
+/* Tabs: All / Saved / My companies (#saved and #mine open a tab directly) */
+var CL_TABS = ['all', 'saved', 'mine'];
+function clSwitchTab(tab, focus) {
+  if (!document.getElementById('cl-panel-' + tab)) return;
+  CL_TABS.forEach(function (t) {
+    var panel = document.getElementById('cl-panel-' + t), btn = document.getElementById('cl-tab-' + t);
+    if (!panel || !btn) return;
+    panel.hidden = t !== tab;
+    btn.setAttribute('aria-selected', String(t === tab));
+    btn.tabIndex = t === tab ? 0 : -1;
+    if (t === tab && focus) btn.focus();
+  });
   try { sessionStorage.setItem('cl_tab', tab); } catch (e) {}
+  history.replaceState(null, '', tab === 'all' ? location.pathname + location.search : '#' + tab);
 }
 (function () {
-  var saved = null; try { saved = sessionStorage.getItem('cl_tab'); } catch (e) {}
-  if (saved === 'mine' && !location.search) clSwitchTab('mine');
+  var list = document.querySelector('.dir-tabs[role=tablist]');
+  if (!list) return;
+  list.addEventListener('keydown', function (e) {
+    var tabs = Array.prototype.slice.call(list.querySelectorAll('[role=tab]')), i = tabs.indexOf(document.activeElement);
+    var j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
+    if (i < 0 || j === null) return;
+    e.preventDefault();
+    clSwitchTab(tabs[(j + tabs.length) % tabs.length].id.replace('cl-tab-', ''), true);
+  });
+  var want = location.hash.slice(1), saved = null;
+  try { saved = sessionStorage.getItem('cl_tab'); } catch (e) {}
+  if (CL_TABS.indexOf(want) > -1) clSwitchTab(want);
+  else if (saved && saved !== 'all' && !location.search) clSwitchTab(saved);
 })();
 
 /* Instant filter while typing */
@@ -120,16 +154,43 @@ function clSwitchTab(tab) {
 /* Save for later */
 (function () {
   var csrf = '{{ csrf_token }}';
+  /* Keeps the Saved tab in step: count, list and every bookmark button for the same company */
+  function syncSaved(id, saved, fromCard) {
+    document.querySelectorAll('.dir-acts [data-id="' + id + '"][onclick^="toggleRLBtn"]').forEach(function (b) {
+      b.classList.toggle('dir-btn--saved', saved);
+      b.setAttribute('aria-pressed', String(saved));
+      b.setAttribute('aria-label', (saved ? 'Saved: ' : 'Save ') + b.dataset.name);
+    });
+    var grid = document.getElementById('cl-saved-grid');
+    if (!grid) return;
+    var inSaved = grid.querySelector('[data-id="' + id + '"]');
+    if (saved && !inSaved && fromCard) {
+      var copy = fromCard.cloneNode(true);
+      copy.style.display = '';
+      copy.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
+      grid.insertBefore(copy, grid.firstChild);
+    }
+    if (!saved && inSaved) inSaved.closest('.dir-card').remove();
+    var n = grid.querySelectorAll('.dir-card').length;
+    document.getElementById('cl-saved-count').textContent = n;
+    document.getElementById('cl-saved-n').textContent = n;
+    document.getElementById('cl-saved-s').textContent = n === 1 ? 'y' : 'ies';
+    grid.hidden = n === 0;
+    document.getElementById('cl-saved-empty').hidden = n > 0;
+  }
   window.toggleRLBtn = function (btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    var card = btn.closest('.dir-card');
     fetch('{% url "toggle_read_later" %}', {
       method: 'POST',
       headers: { 'X-CSRFToken': csrf, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: 'type=company&id=' + encodeURIComponent(btn.dataset.id)
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      btn.classList.toggle('dir-btn--saved', !!d.saved);
-      btn.setAttribute('aria-pressed', String(!!d.saved));
-      btn.setAttribute('aria-label', (d.saved ? 'Saved: ' : 'Save ') + btn.dataset.name);
-    });
+    }).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (d) {
+      syncSaved(btn.dataset.id, !!d.saved, card);
+    }).catch(function () {
+      window.ocToast && ocToast('Couldn’t update your saved companies. Try again.');
+    }).then(function () { btn.disabled = false; });
   };
 })();
 </script>

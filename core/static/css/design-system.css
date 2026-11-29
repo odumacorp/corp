@@ -2818,18 +2818,50 @@ body .ib-header { margin:0 0 18px !important; align-items:flex-end !important; }
 body .ib-header h1 { display:flex; align-items:center; gap:10px; margin:0 !important; }
 body .ib-unread-badge { padding:4px 10px; border-radius:999px; background:#FDECEC !important; color:#B42318 !important; font-size:13px !important; font-weight:700; letter-spacing:0; }
 body .ib-count { margin:4px 0 0 !important; font-size:14.5px !important; color:#5B6475 !important; }
-body .ib-list { gap:8px !important; display:flex; flex-direction:column; }
-body .ib-tile { min-height:76px; padding:14px 16px !important; border:1px solid #E2E6EE !important; border-radius:20px !important; background:#fff !important; box-shadow:0 1px 2px rgba(15,27,51,.04); transition:border-color .15s, box-shadow .15s, transform .15s; }
-body .ib-tile:hover { border-color:#C9D6EC !important; box-shadow:0 14px 30px -22px rgba(15,27,51,.4); transform:translateY(-1px); }
-body .ib-tile--unread { background:#F5F8FE !important; border-color:#CFDBF1 !important; }
-body .ib-avatar, body .ib-avatar-initials { width:48px !important; height:48px !important; border-radius:50% !important; flex:none; background:linear-gradient(135deg,#0A5AC4,#004AAD) !important; color:#fff !important; font-size:16px !important; overflow:hidden; }
-body .ib-name { font-size:16px !important; font-weight:700 !important; color:#0F1B33 !important; }
-body .ib-time { font-size:13px !important; color:#5B6475 !important; }
-body .ib-preview { font-size:15px !important; color:#4A5568 !important; }
-body .ib-tile--unread .ib-preview { color:#0F1B33 !important; font-weight:600; }
-body .ib-dot { width:10px !important; height:10px !important; background:#004AAD !important; }
-body .ib-pin-btn { width:36px !important; min-width:0 !important; height:36px; padding:0 !important; border-radius:10px !important; border:1px solid #E2E6EE !important; background:#fff !important; display:grid !important; place-items:center; color:#5B6475 !important; }
-body .ib-pin-btn.pinned { background:#E1EAF7 !important; color:#004AAD !important; border-color:#CFDBF1 !important; }
+/* Inbox: a flat list like Instagram's (no cards or borders); actions appear on hover/focus */
+body .ib-list { display:flex; flex-direction:column; gap:0 !important; margin:0 -12px; }
+body .ib-row { position:relative; display:flex; align-items:center; border-radius:14px; transition:background-color .15s, opacity .2s, transform .2s; }
+body .ib-row:hover, body .ib-row:focus-within { background:#F3F5F9; }
+body .ib-row--gone { opacity:0; transform:translateX(-12px); }
+body .ib-tile { flex:1; min-width:0; display:flex; align-items:center; gap:14px; min-height:72px; padding:8px 12px !important;
+                border:0 !important; border-radius:14px !important; background:transparent !important; box-shadow:none !important;
+                transform:none !important; text-decoration:none; color:inherit; }
+body .ib-tile:hover { background:transparent !important; box-shadow:none !important; transform:none !important; }
+body .ib-tile:focus-visible { outline:3px solid #8FB8FF; outline-offset:-3px; }
+body .ib-tile--unread, body .ib-tile--project, body .ib-tile--post, body .ib-tile--proposal, body .ib-tile--collab { background:transparent !important; border:0 !important; }
+body .ib-avatar, body .ib-avatar-initials { width:56px !important; height:56px !important; border:0 !important; border-radius:50% !important; flex:none;
+                background:linear-gradient(135deg,#0A5AC4,#004AAD) !important; color:#fff !important; font-size:18px !important; overflow:hidden; }
+body .ib-body { flex:1; min-width:0; }
+body .ib-top { margin:0 0 2px !important; }
+body .ib-name { font-size:15.5px !important; font-weight:600 !important; color:#0F1B33 !important; }
+body .ib-line { display:flex; min-width:0; margin:0; font-size:14.5px; line-height:1.4; color:#5B6475; }
+body .ib-preview { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14.5px !important; color:#5B6475 !important; }
+body .ib-time { flex:none; white-space:nowrap; font-size:14.5px !important; color:#8A94A6 !important; }
+body .ib-tile--unread .ib-name { font-weight:800 !important; }
+body .ib-tile--unread .ib-preview, body .ib-tile--unread .ib-time { color:#0F1B33 !important; font-weight:700; }
+body .ib-ctx { margin-top:3px !important; padding:0 !important; background:none !important; font-size:12px !important; font-weight:700 !important; letter-spacing:.04em; color:#5B6475 !important; }
+body .ib-dot { flex:none; width:9px !important; height:9px !important; border-radius:50%; background:#004AAD !important; box-shadow:none !important; }
+body .ib-pinned-ic { flex:none; display:inline-flex; color:#8A94A6; }
+body .ib-actions { display:flex; gap:4px; padding-right:10px; opacity:0; transition:opacity .15s; }
+body .ib-row:hover .ib-actions, body .ib-row:focus-within .ib-actions { opacity:1; }
+@media (hover:none), (max-width:640px) { body .ib-actions { opacity:1; } }
+body .ib-act { width:38px !important; height:38px !important; min-width:0 !important; padding:0 !important; display:grid !important; place-items:center;
+               border:0 !important; border-radius:50% !important; background:transparent !important; color:#5B6475 !important; cursor:pointer; }
+body .ib-act:hover { background:#E4E9F1 !important; color:#0F1B33 !important; }
+body .ib-act:focus-visible { outline:3px solid #8FB8FF; outline-offset:1px; }
+body .ib-pin-btn.pinned { color:#004AAD !important; background:transparent !important; }
+body .ib-del-btn:hover { background:#FDECEC !important; color:#B42318 !important; }
+body .ib-empty { border:0 !important; }
+/* Delete confirm */
+.ib-confirm { position:fixed; inset:0; z-index:9500; display:grid; place-items:center; padding:20px; background:rgba(10,22,40,.5); }
+.ib-confirm[hidden] { display:none; }
+.ib-confirm-box { width:100%; max-width:380px; padding:26px 22px 14px; border-radius:22px; background:#fff; text-align:center; box-shadow:0 24px 60px rgba(10,22,40,.3); }
+.ib-confirm-box h2 { margin:0 0 8px; font-size:19px; color:#0F1B33; }
+.ib-confirm-box p { margin:0 0 18px; font-size:14.5px; line-height:1.5; color:#5B6475; }
+.ib-confirm-box button { display:block; width:100%; min-height:48px; border:0; border-top:1px solid #EEF1F6; background:none; font-family:inherit; font-size:15.5px; cursor:pointer; }
+.ib-confirm-del { color:#B42318; font-weight:800; }
+.ib-confirm-cancel { color:#0F1B33; font-weight:500; }
+.ib-confirm-box button:focus-visible { outline:3px solid #8FB8FF; outline-offset:-3px; border-radius:10px; }
 body .ib-compose-modal { border-radius:24px !important; font-family:'DM Sans',system-ui,sans-serif; }
 body .ib-compose-search { border-radius:999px !important; }
 

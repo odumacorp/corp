@@ -839,6 +839,18 @@ class Conversation(models.Model):
                 self.slug = f"{h[:8]}-{h[8:12]}-{h[12:16]}"
         super().save(*args, **kwargs)
 
+
+class ConversationDeletion(models.Model):
+    """A person deleted a chat from their own inbox (the other person keeps theirs). Messages up to deleted_at are
+    hidden for them; a newer message brings the chat back with only the new messages."""
+    user       = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='deleted_chats')
+    conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name='deletions')
+    deleted_at = models.DateTimeField()
+
+    class Meta:
+        unique_together = [('user', 'conversation')]
+
+
 class Message(models.Model):
     MSG_TYPE_CHOICES = [
         ('text',            'Text'),

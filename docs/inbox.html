@@ -240,7 +240,7 @@
   <div class="ib-header">
     <div>
       <h1>Inbox {% if unread_count %}<span class="ib-unread-badge">{{ unread_count }} new</span>{% endif %}</h1>
-      <p class="ib-count">{{ inbox_items|length }} conversation{{ inbox_items|length|pluralize }}</p>
+      <p class="ib-count" id="ib-count">{{ inbox_items|length }} conversation{{ inbox_items|length|pluralize }}</p>
     </div>
     <button class="ib-compose-btn" onclick="openCompose()">
       <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
@@ -252,6 +252,7 @@
   <div class="ib-list">
     {% for item in inbox_items %}
     {% with ctx=item.conversation.context_type %}
+    <div class="ib-row" data-conv="{{ item.conversation.id }}" data-name="{% if item.other_user %}{{ item.other_user.get_full_name|default:item.other_user.username }}{% else %}this person{% endif %}">
     <a href="{% url 'chat_page' slug=item.conversation.slug %}"
        class="ib-tile {% if item.unread %}ib-tile--unread{% endif %} {% if ctx == 'project' %}ib-tile--project{% elif ctx == 'post' %}ib-tile--post{% elif ctx == 'proposal' %}ib-tile--proposal{% elif ctx == 'collab' %}ib-tile--collab{% endif %}">
 
@@ -276,11 +277,8 @@
           <span class="ib-name">
             {% if item.other_user %}{{ item.other_user.get_full_name|default:item.other_user.username }}{% else %}Unknown{% endif %}
           </span>
-          <span class="ib-time">
-            {% if item.last_msg %}{{ item.last_msg.timestamp|timesince }} ago{% endif %}
-          </span>
         </div>
-        <p class="ib-preview">
+        <p class="ib-line"><span class="ib-preview">
           {% if item.last_msg %}
             {% if item.last_msg.sender == request.user %}You: {% endif %}
             {% if item.last_msg.message_type == 'sticker' %}
@@ -304,7 +302,7 @@
           {% else %}
             No messages yet
           {% endif %}
-        </p>
+        </span><span class="ib-time" title="{% if item.last_msg %}{{ item.last_msg.timestamp|date:'j M Y, H:i' }}{% endif %}">&nbsp;·&nbsp;{{ item.ago }}</span></p>
         {% if ctx == 'project' and item.conversation.project %}
           <span class="ib-ctx ib-ctx--project">{{ item.conversation.project.title|truncatechars:30 }}</span>
         {% elif ctx == 'post' and item.conversation.post %}
@@ -316,17 +314,22 @@
         {% endif %}
       </div>
 
-      <!-- Unread dot + pin -->
-      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-        {% if item.unread %}<span class="ib-dot"></span>{% endif %}
-        <button class="ib-pin-btn {% if item.conversation.id in pinned_chat_ids %}pinned{% endif %}"
-                title="{% if item.conversation.id in pinned_chat_ids %}Unpin{% else %}Pin conversation{% endif %}"
-                onclick="event.preventDefault();event.stopPropagation();ibTogglePin(this,{{ item.conversation.id }})">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="{% if item.conversation.id in pinned_chat_ids %}currentColor{% else %}none{% endif %}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 00-1.11-1.79l-1.78-.9A2 2 0 0115 10.76V6h1a2 2 0 000-4H8a2 2 0 000 4h1v4.76a2 2 0 01-1.11 1.79l-1.78.9A2 2 0 005 15.24V17z"/></svg>
+      {% if item.unread %}<span class="ib-dot" aria-label="{{ item.unread }} unread"></span>{% endif %}
+      {% if item.conversation.id in pinned_chat_ids %}<span class="ib-pinned-ic" title="Pinned" aria-label="Pinned"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 3H8v2h1v5.2L6.3 13A1 1 0 0 0 7 14.7h4.5V21h1v-6.3H17a1 1 0 0 0 .7-1.7L15 10.2V5h1z"/></svg></span>{% endif %}
+    </a>
+      <div class="ib-actions">
+        <button type="button" class="ib-act ib-pin-btn {% if item.conversation.id in pinned_chat_ids %}pinned{% endif %}"
+                aria-pressed="{% if item.conversation.id in pinned_chat_ids %}true{% else %}false{% endif %}"
+                aria-label="{% if item.conversation.id in pinned_chat_ids %}Unpin{% else %}Pin{% endif %} chat"
+                title="{% if item.conversation.id in pinned_chat_ids %}Unpin{% else %}Pin{% endif %}"
+                onclick="ibTogglePin(this,{{ item.conversation.id }})">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="{% if item.conversation.id in pinned_chat_ids %}currentColor{% else %}none{% endif %}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 00-1.11-1.79l-1.78-.9A2 2 0 0115 10.76V6h1a2 2 0 000-4H8a2 2 0 000 4h1v4.76a2 2 0 01-1.11 1.79l-1.78.9A2 2 0 005 15.24V17z"/></svg>
+        </button>
+        <button type="button" class="ib-act ib-del-btn" aria-label="Delete chat" title="Delete chat" onclick="ibAskDelete(this)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
         </button>
       </div>
-
-    </a>
+    </div>
     {% endwith %}
     {% endfor %}
   </div>
@@ -339,6 +342,16 @@
   </div>
   {% endif %}
 
+</div>
+
+<!-- ── Delete chat: confirm ── -->
+<div class="ib-confirm" id="ib-confirm" hidden>
+  <div class="ib-confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="ib-confirm-h" aria-describedby="ib-confirm-p">
+    <h2 id="ib-confirm-h">Delete this chat?</h2>
+    <p id="ib-confirm-p">It will be removed from your inbox. <span id="ib-confirm-name"></span> will still have the conversation, and if they write again it will come back here.</p>
+    <button type="button" class="ib-confirm-del" id="ib-confirm-yes">Delete</button>
+    <button type="button" class="ib-confirm-cancel" id="ib-confirm-no">Cancel</button>
+  </div>
 </div>
 
 <!-- ── Compose / New Chat Modal ── -->
@@ -447,6 +460,49 @@ function ibEsc(s) {
 }
 
 var IB_PIN_URL = '{% url "toggle_pin" %}';
+/* Delete a chat (only from this person's inbox) */
+var ibPendingRow = null, ibLastFocus = null;
+function ibAskDelete(btn) {
+  ibPendingRow = btn.closest('.ib-row'); ibLastFocus = btn;
+  document.getElementById('ib-confirm-name').textContent = ibPendingRow.dataset.name;
+  var box = document.getElementById('ib-confirm'); box.hidden = false;
+  document.getElementById('ib-confirm-no').focus();
+}
+function ibCloseDelete() {
+  document.getElementById('ib-confirm').hidden = true;
+  if (ibLastFocus && document.body.contains(ibLastFocus)) ibLastFocus.focus();
+  ibPendingRow = null;
+}
+document.getElementById('ib-confirm-no').addEventListener('click', ibCloseDelete);
+document.getElementById('ib-confirm').addEventListener('click', function (e) { if (e.target === this) ibCloseDelete(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.getElementById('ib-confirm').hidden) ibCloseDelete(); });
+document.getElementById('ib-confirm-yes').addEventListener('click', function () {
+  var row = ibPendingRow, yes = this;
+  if (!row) return;
+  yes.disabled = true;
+  fetch('/inbox/' + row.dataset.conv + '/delete/', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'X-CSRFToken': '{{ csrf_token }}', 'X-Requested-With': 'XMLHttpRequest' }
+  }).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function () {
+    var next = row.nextElementSibling || row.previousElementSibling;
+    row.classList.add('ib-row--gone');
+    setTimeout(function () {
+      row.remove();
+      var n = document.querySelectorAll('.ib-row').length;
+      document.getElementById('ib-count').textContent = n + ' conversation' + (n === 1 ? '' : 's');
+      if (!n) location.reload();  // shows the empty inbox
+    }, 220);
+    document.getElementById('ib-confirm').hidden = true;
+    ibPendingRow = null;
+    var target = next && next.querySelector('.ib-tile');
+    if (target) target.focus();
+    window.ocToast && ocToast('Chat deleted.');
+  }).catch(function () {
+    window.ocToast && ocToast('Couldn’t delete the chat. Try again.');
+    ibCloseDelete();
+  }).then(function () { yes.disabled = false; });
+});
+
 function ibTogglePin(btn, convId) {
   var form = new FormData();
   form.append('type', 'chat');
@@ -455,15 +511,19 @@ function ibTogglePin(btn, convId) {
   fetch(IB_PIN_URL, {method:'POST', body:form})
     .then(function(r){ return r.json(); })
     .then(function(d){
-      if (d.pinned) {
-        btn.classList.add('pinned');
-        btn.title = 'Unpin';
-        btn.querySelector('svg').setAttribute('fill','currentColor');
-      } else {
-        btn.classList.remove('pinned');
-        btn.title = 'Pin conversation';
-        btn.querySelector('svg').setAttribute('fill','none');
-      }
+      var on = !!d.pinned;
+      btn.classList.toggle('pinned', on);
+      btn.title = on ? 'Unpin' : 'Pin';
+      btn.setAttribute('aria-pressed', String(on));
+      btn.setAttribute('aria-label', (on ? 'Unpin' : 'Pin') + ' chat');
+      btn.querySelector('svg').setAttribute('fill', on ? 'currentColor' : 'none');
+      var row = btn.closest('.ib-row'), tile = row.querySelector('.ib-tile'), mark = row.querySelector('.ib-pinned-ic');
+      if (on && !mark) {
+        mark = document.createElement('span'); mark.className = 'ib-pinned-ic'; mark.title = 'Pinned'; mark.setAttribute('aria-label', 'Pinned');
+        mark.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 3H8v2h1v5.2L6.3 13A1 1 0 0 0 7 14.7h4.5V21h1v-6.3H17a1 1 0 0 0 .7-1.7L15 10.2V5h1z"/></svg>';
+        tile.appendChild(mark);
+        row.parentNode.insertBefore(row, row.parentNode.firstElementChild);  // pinned chats sit at the top
+      } else if (!on && mark) { mark.remove(); }
     });
 }
 </script>

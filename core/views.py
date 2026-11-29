@@ -1189,28 +1189,8 @@ def notifications(request):
         if c:
             conn_map[n.id] = {'conn_id': c.id, 'initiator_username': c.initiator.username}
 
-    # Build inbox items — same logic as the inbox view
-    conversations = Conversation.objects.filter(
-        participants=request.user
-    ).select_related('project', 'post').prefetch_related('participants', 'messages').order_by('-created_at')
-
-    inbox_items = []
-    msg_unread_total = 0
-    for convo in conversations:
-        other = convo.participants.exclude(id=request.user.id).first()
-        last_msg = convo.messages.order_by('-timestamp').first()
-        unread = convo.messages.filter(recipient=request.user, is_read=False).count()
-        msg_unread_total += unread
-        inbox_items.append({
-            'conversation': convo,
-            'other_user':   other,
-            'last_msg':     last_msg,
-            'unread':       unread,
-        })
-    inbox_items.sort(
-        key=lambda x: x['last_msg'].timestamp if x['last_msg'] else x['conversation'].created_at,
-        reverse=True
-    )
+    # Inbox items: the same list as the inbox (chats this person deleted are left out)
+    inbox_items, msg_unread_total = _inbox_items(request.user)
 
     context = {
         "page_title": "Notifications", "page_name": "Notifications",
@@ -1431,30 +1411,48 @@ def user_search_api(request):
     return JsonResponse({'users': results})
 
 
-@login_required
-def inbox(request):
-    from .models import Conversation
-    # Get all conversations this user is part of, newest message first
-    conversations = Conversation.objects.filter(
-        participants=request.user
-    ).select_related('project', 'post').prefetch_related('participants', 'messages').order_by('-created_at')
+def _short_ago(when):
+    """'now', '5m', '3h', '2d', '4w', '6mo', '1y' (the inbox's compact time, like mobile messaging apps)."""
+    from django.utils import timezone as _tz
+    s = max(0, int((_tz.now() - when).total_seconds()))
+    for limit, size, unit in ((60, 1, 'now'), (3600, 60, 'm'), (86400, 3600, 'h'), (604800, 86400, 'd'),
+                              (2629800, 604800, 'w'), (31557600, 2629800, 'mo')):
+        if s < limit:
+            return 'now' if unit == 'now' else f'{s // size}{unit}'
+    return f'{s // 31557600}y'
 
-    inbox_items = []
-    total_unread = 0
+
+def _inbox_items(user):
+    """(items, unread total) for the inbox and the notifications page, newest message first. A chat this person deleted
+    is left out unless a newer message arrived, and then only counts the newer messages."""
+    from .models import Conversation, ConversationDeletion
+    conversations = Conversation.objects.filter(participants=user).select_related('project', 'post') \
+        .prefetch_related('participants').order_by('-created_at')
+    deleted = dict(ConversationDeletion.objects.filter(user=user).values_list('conversation_id', 'deleted_at'))
+    items, total_unread = [], 0
     for convo in conversations:
-        other = convo.participants.exclude(id=request.user.id).first()
-        last_msg = convo.messages.order_by('-timestamp').first()
-        unread = convo.messages.filter(recipient=request.user, is_read=False).count()
+        msgs = convo.messages.all()
+        if convo.id in deleted:
+            msgs = msgs.filter(timestamp__gt=deleted[convo.id])
+            if not msgs.exists():
+                continue
+        last_msg = msgs.order_by('-timestamp').first()
+        unread = msgs.filter(recipient=user, is_read=False).count()
         total_unread += unread
-        inbox_items.append({
+        items.append({
             'conversation': convo,
-            'other_user':   other,
+            'other_user':   convo.participants.exclude(id=user.id).first(),
             'last_msg':     last_msg,
             'unread':       unread,
+            'ago':          _short_ago(last_msg.timestamp if last_msg else convo.created_at),
         })
+    items.sort(key=lambda x: x['last_msg'].timestamp if x['last_msg'] else x['conversation'].created_at, reverse=True)
+    return items, total_unread
 
-    # Sort by last message timestamp descending
-    inbox_items.sort(key=lambda x: x['last_msg'].timestamp if x['last_msg'] else x['conversation'].created_at, reverse=True)
+
+@login_required
+def inbox(request):
+    inbox_items, total_unread = _inbox_items(request.user)
 
     # Recent contacts for the compose modal
     recent_contact_ids = [item['other_user'].pk for item in inbox_items if item['other_user']][:8]
@@ -1466,6 +1464,9 @@ def inbox(request):
         .values_list('conversation_id', flat=True)
     )
 
+    # Pinned chats first (newest message first within each group), like the mobile messaging apps
+    inbox_items.sort(key=lambda x: x['conversation'].id not in pinned_chat_ids)
+
     return render(request, 'inbox.html', {
         'inbox_items':         inbox_items,
         'unread_count':        total_unread,
@@ -1473,6 +1474,24 @@ def inbox(request):
         'recent_contact_ids':  recent_contact_ids,
         'pinned_chat_ids':     pinned_chat_ids,
     })
+
+
+@login_required
+@require_POST
+def delete_conversation(request, conversation_id):
+    """Delete a chat from this person's inbox only. The other person keeps the conversation; if they write again, it
+    comes back here with just the new messages."""
+    from django.utils import timezone as _tz
+    from .models import Conversation, ConversationDeletion, Pin
+    convo = get_object_or_404(Conversation, pk=conversation_id, participants=request.user)
+    now = _tz.now()
+    ConversationDeletion.objects.update_or_create(user=request.user, conversation=convo, defaults={'deleted_at': now})
+    Message.objects.filter(conversation=convo, recipient=request.user, is_read=False).update(is_read=True)
+    Pin.objects.filter(user=request.user, pin_type='chat', conversation=convo).delete()
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or 'application/json' in request.headers.get('Accept', ''):
+        return JsonResponse({'ok': True})
+    messages.success(request, 'Chat deleted.')
+    return redirect('inbox')
 
 @login_required
 def sent_items(request):
@@ -2029,8 +2048,12 @@ def chat_page(request, slug):
 
     form = MessageForm()
 
+    from .models import ConversationDeletion
+    deleted_at = (ConversationDeletion.objects.filter(user=request.user, conversation=conversation)
+                  .values_list('deleted_at', flat=True).first())
     chat_messages = Message.objects.filter(
-        conversation=conversation
+        conversation=conversation,
+        **({'timestamp__gt': deleted_at} if deleted_at else {})   # a chat this person deleted starts fresh
     ).select_related(
         'sender', 'sender__userprofile',
         'reply_to', 'reply_to__sender',
@@ -5404,6 +5427,7 @@ def companies_list(request):
     user_company = None
     my_companies = []
     rl_company_ids = set()
+    saved_companies = []
     company_owners = []
     if request.user.is_authenticated:
         user_company = Company.objects.filter(owner=request.user).first()
@@ -5411,10 +5435,10 @@ def companies_list(request):
         # Exclude user's own companies from the all-companies list
         companies = companies.exclude(owner=request.user)
         from .models import ReadLater
-        rl_company_ids = set(
-            ReadLater.objects.filter(user=request.user, company__isnull=False)
-            .values_list('company_id', flat=True)
-        )
+        saved_rows = list(ReadLater.objects.filter(user=request.user, company__isnull=False)
+                          .select_related('company', 'company__owner').order_by('-saved_at'))
+        rl_company_ids = {r.company_id for r in saved_rows}
+        saved_companies = [r.company for r in saved_rows]  # the "Saved" tab, newest save first
         # Owners for the filter dropdown (exclude current user since they have their own tab)
         owner_ids = Company.objects.exclude(owner=request.user).values_list('owner_id', flat=True).distinct()
     else:
@@ -5441,6 +5465,7 @@ def companies_list(request):
         'company_owners': company_owners,
         'user_company': user_company,
         'rl_company_ids': rl_company_ids,
+        'saved_companies': saved_companies,
         'total_count': base_qs.exclude(owner=request.user).count() if request.user.is_authenticated else base_qs.count(),
         'industry_chips': sorted(({'key': k, 'label': dict(Company.INDUSTRY_CHOICES).get(k, (k or '').title()), 'count': n}
                                   for k, n in industry_counts.items() if k), key=lambda c: (-c['count'], c['label'])),

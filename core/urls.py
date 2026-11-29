@@ -171,6 +171,7 @@ urlpatterns = _html_redirects + [
 
 
     path('inbox/', views.inbox, name='inbox'),
+    path('inbox/<int:conversation_id>/delete/', views.delete_conversation, name='delete_conversation'),
     path('inbox/user-search/', views.user_search_api, name='user_search_api'),
     path('sent/', views.sent_items, name='sent_items'),
     path('send_message/<int:recipient_id>/', views.send_message, name='send_message'),
